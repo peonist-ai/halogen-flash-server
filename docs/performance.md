@@ -6,6 +6,42 @@ checkpoint a machine, with the conditions each table names. Decode depends
 on how predictable the text is: quote the row for the kind of text you
 run, never one number for all of them.
 
+## 0.22.0, Qwen4-35B-A3B (new), Flash-Next, Qwen3.8-27B
+
+**Qwen4-35B-A3B** (`qwen4-35b-a3b-ht4.hgn` with its lookup table and draft head beside it; text only for now, vision
+coming in a later release), two machines (AMD Ryzen AI Max+ 395, 128 GB, about 85 W of sustained package power), the
+lower and the higher machine:
+
+| Qwen4-35B-A3B, 0.22.0 | greedy | sampled |
+|---|---|---|
+| decode, 1 stream | 161 to 163 tok/s | 134 to 137 tok/s |
+| decode, 8 streams at once, in total | 238 to 243 tok/s | 219 to 224 tok/s |
+| decode, 64 streams at once, in total | 436 to 449 tok/s | 408 to 423 tok/s |
+| prefill, `sweep`, cache on (a cold request): 8,192 / 32,768 | 3,417 to 3,856 / 3,353 to 3,601 tok/s | |
+| prefill, `sweep`, cache off: 8,192 / 32,768 | 3,439 to 3,800 / 3,309 to 3,586 tok/s | |
+| `sweep` decode over ten prompt shapes (tg128) | 110 to 112 tok/s | |
+
+Decode rows: each stream its own 3,840-token prompt from coding and agent conversations (Qwen4's own chat format),
+every stream decoding its full length (3,200 tokens at 1 stream, 1,000 at 8, 300 at 64), the draft head on (it drafts
+up to 8 streams at once), the mean of two runs; sampled is temperature 0.6, top-k 20, top-p 0.95. The image's defaults
+plus `HALOGEN_KV_SLOTS=64` and `HALOGEN_KV_POOL_POSITIONS=393216` (what serving 64 sessions at once needs; the default
+is 4 slots), on the engine's own socket (the image's `engine` mode), so no HTTP front end is in the number. Prefill:
+`sweep` at the defaults.
+
+**Flash-Next** against 0.21.0, same machine, the image's own `bench` and `sweep`, four pairs each:
+
+| Flash-Next, 0.22.0 vs 0.21.0 | v2 (the default) | ht43 |
+|---|---|---|
+| prefill, cache off: 8,192 / 32,768 | +0.8% / unchanged (1,951 / 1,863 tok/s) | +3.8% / +3.3% (2,051 / 2,021 tok/s) |
+| prefill, cache on (a cold request): 8,192 / 32,768 | +0.7% / +0.6% (1,847 / 1,912 tok/s) | +3.5% / +3.0% (1,989 / 2,045 tok/s) |
+| `bench` with drafting, greedy, mean | +0.6% (71.3 tok/s) | +1.1% (74.0 tok/s) |
+| `bench` without drafting, mean | +0.3% (41.1 tok/s) | +0.7% (41.7 tok/s) |
+| `sweep` decode over ten prompt shapes (tg128) | +1.5% (71.1 tok/s) | 71.6 tok/s (within noise of 0.21.0) |
+
+Its next-token probabilities on the quality checks are 0.21.0's exactly (both checkpoints, prose and code), and so are
+the 27B's: **Qwen3.8-27B's numbers are 0.21.0's** ([below](#0210-qwen38-27b-new-and-flash-next-unchanged)); its speed
+was not re-measured for this release.
+
 ## 0.21.0, Qwen3.8-27B (new) and Flash-Next (unchanged)
 
 Flash-Next's numbers are 0.20.7's: its engine is the same code (every kernel it runs is 0.20.7's, and its next-token
@@ -564,8 +600,8 @@ produced byte-identical output on every case**, on both checkpoints.
 Reproduce the numbers with the benchmarks baked into the image:
 
 ```bash
-podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.21.0 bench serial,mtp 256 low 3
-podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.21.0 sweep -p 8192,32768 -n 128
+podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.22.0 bench serial,mtp 256 low 3
+podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.22.0 sweep -p 8192,32768 -n 128
 ```
 
 Run the sweep with the prompt cache off, as above. It repeats one prompt per

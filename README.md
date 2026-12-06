@@ -52,7 +52,8 @@ At temperature 0, output is byte-identical to serial greedy decode.
 Speculation here is a pure speed optimization, verified on every release, not
 a quality trade. Since 0.6.0 there are two draft sources, the model's own
 draft head and the request's own text (prompt lookup), and the guarantee
-covers both.
+covers both. Since 0.22.0 prompt lookup also drafts under sampling, and the output
+distribution stays exactly the one you get without it.
 
 **Qwen3.8-27B** runs in the same image: put `qwen38-27b-ht4.hgn` (12.8 GiB) in your models folder and name it with
 `HALOGEN_CHECKPOINT`. Decode 37.9 tok/s on one request with drafting (15.1 without), prefill 578 / 605 / 530 tok/s at 2,048 /
@@ -60,8 +61,16 @@ covers both.
 [Measured](docs/performance.md#0210-qwen38-27b-new-and-flash-next-unchanged)). Images and LoRA adapters work on it too;
 [the Qwen3.8-27B page](docs/qwen3.8-27b.md) has the files and the setup.
 
-0.21.0: Qwen3.8-27B now runs in the same image as Qwen3.8-Flash-Next, with image input and LoRA adapters; name its checkpoint and the server serves it. Flash-Next is unchanged
-([CHANGELOG](CHANGELOG.md)).
+**Qwen4-35B-A3B** runs in the same image, text only for now (vision coming in a later release): put
+`qwen4-35b-a3b-ht4.hgn` (18.4 GB), its lookup table and its draft head from `peonist-ai/halogen-qwen4-35b-a3b-ht4` in your
+models folder and name the checkpoint with `HALOGEN_CHECKPOINT`. It is built for many sessions at once: 436 tok/s in total
+at 64 streams and 161 tok/s on one stream (greedy), prefill about 3,400 / 3,300 tok/s at 8,192 / 32,768 tokens, measured
+on the published image with `HALOGEN_KV_SLOTS=64` for the 64 streams (see
+[Measured](docs/performance.md#0220-qwen4-35b-a3b-new-flash-next-qwen38-27b)).
+[The Qwen4-35B-A3B page](docs/qwen4-35b-a3b.md) has the files and the setup.
+
+0.22.0: Qwen4-35B-A3B joins Flash-Next and Qwen3.8-27B in the same image, built for many sessions at once. Flash-Next
+prefills faster and drafts from the request's own text under sampling too, with the same answers ([CHANGELOG](CHANGELOG.md)).
 
 Since 0.7.0 the engine also opens a **llama.cpp GGUF** of this model directly:
 point it at the file you already have (unsloth's `UD-IQ4_XS`, say) and it
@@ -108,7 +117,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.21.0
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.0
 ```
 
 The weights come from

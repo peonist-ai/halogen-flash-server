@@ -1,0 +1,110 @@
+# Qwen4-35B-A3B
+
+Since 0.22.0 the same image that serves Qwen3.8-Flash-Next and Qwen3.8-27B also serves **Qwen4-35B-A3B**. The server
+picks the engine from the checkpoint file you name, so there is no second image and no mode to set. The other two
+models are unchanged.
+
+The model id is `halogen-qwen4-35b-a3b`. It is text only for now (vision coming in a later release). Numbers are on
+the [Measured](performance.md) page.
+
+## Getting the files
+
+The weights are in [peonist-ai/halogen-qwen4-35b-a3b-ht4](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4):
+
+| file | size | what it is |
+|---|---|---|
+| `qwen4-35b-a3b-ht4.hgn` | 18.4 GB | the checkpoint, 4 bits a weight |
+| `qwen4-35b-a3b-ht4-ngram.hgn` | 20.5 GB | the lookup table the model reads at layer 1 |
+| `qwen4-35b-a3b-drafter-v1.hgn` | 56 MB | a trained draft head for speculative decoding |
+| `tokenizer/` | | the upstream's tokenizer folder, byte for byte |
+
+Either let the container fetch them on first start:
+
+```bash
+podman run --rm -p 8731:8731 \
+  --device /dev/kfd --device /dev/dri --group-add keep-groups \
+  --ipc=host --ulimit memlock=-1:-1 \
+  -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen4-35b-a3b-ht4 \
+  -v ~/halogen-models-qwen4:/models \
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.0
+```
+
+or download them yourself into a models folder:
+
+```bash
+hf download peonist-ai/halogen-qwen4-35b-a3b-ht4 --local-dir ~/halogen-models-qwen4
+```
+
+The host setup (driver, groups, Docker instead of Podman) is on the [Host setup](host-setup.md) page.
+
+## Starting it
+
+Name the checkpoint, and mount the tokenizer folder:
+
+```bash
+podman run --rm -p 8731:8731 \
+  --device /dev/kfd --device /dev/dri --group-add keep-groups \
+  --ipc=host --ulimit memlock=-1:-1 \
+  -e HALOGEN_CHECKPOINT=/models/qwen4-35b-a3b-ht4.hgn \
+  -v ~/halogen-models-qwen4:/models:ro \
+  -v ~/halogen-models-qwen4/tokenizer:/tokenizer:ro \
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.0
+```
+
+The server reads the file itself to choose the engine. The lookup table and the draft head are found beside the
+checkpoint, with no setting. On Docker, replace `--group-add keep-groups` with `--group-add video --group-add render`.
+
+## The tokenizer
+
+The weights repository carries a `tokenizer/` folder, which `HALOGEN_DOWNLOAD` fetches with the checkpoint. It is the
+upstream's own, and it is not the same as Flash-Next's, so use this one for this model.
+
+## Using it
+
+The API is OpenAI-compatible on port 8731.
+
+- **Chat:** thinking and non-thinking both work. The model's template takes the reasoning effort levels `low`, `high`,
+  `xhigh` and `off`. Another name maps to the nearest one (a client's `medium` runs as `high`).
+- **Tools:** tool calls work.
+- **Images:** text only for now (vision coming in a later release). A request with an image is refused with an error
+  that names vision.
+
+## Many sessions at once
+
+The concurrency mode is on by default:
+
+- Up to 8 streams draft with the draft head.
+- 9 to 16 streams run together.
+- 17 to 64 streams decode in one wide pass.
+
+The default is 4 slots. To serve up to 64 sessions at once, add
+`-e HALOGEN_KV_SLOTS=64 -e HALOGEN_KV_POOL_POSITIONS=393216` to the command above.
+
+Prompt lookup works under sampling too and keeps the output distribution exact. Greedy output is unchanged by it.
+
+| | tok/s |
+|---|---|
+| 1 stream, decode | 161 greedy / 134 sampled |
+| 8 streams, decode (total) | 238 greedy / 219 sampled |
+| 64 streams, decode (total) | 436 greedy / 408 sampled |
+| prefill at 32k tokens | 3,300 |
+
+Measured on one Ryzen AI Max+ 395 machine (128 GB) with the 0.22.0 image, the draft head on, the defaults plus
+`HALOGEN_KV_SLOTS=64` and `HALOGEN_KV_POOL_POSITIONS=393216`, on the engine's own socket, so no HTTP front end is in
+the number. Decode: 3,840-token prompts from coding and agent conversations, every stream a different prompt, mean of
+two runs; sampled is temperature 0.6, top-k 20, top-p 0.95. Prefill: one cold 32,768-token prompt. The full table and
+its conditions are on the [Measured](performance.md) page.
+
+## Memory
+
+At the defaults (a 262,144-token context and four slots) the server pins about 17 GiB of weights and sets aside about
+25 GiB for the KV pool and its working memory. The lookup table is read from disk through the file cache and is never
+resident: plan on up to 20.5 GB of file cache for it, on top. `HALOGEN_CTX` and `HALOGEN_KV_SLOTS` (see
+[Configuration](configuration.md)) change the pool.
+
+## License
+
+The weights are derived from [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) and are governed by its
+license, Apache-2.0. The upstream's `LICENSE` file is in the weights repository. Verify the terms yourself before
+commercial use. Every quantized value was produced by us from the original weights. The weights are in halogen's own
+`.hgn` format and do not load in transformers, vLLM or llama.cpp.

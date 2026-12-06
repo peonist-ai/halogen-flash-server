@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.22.0
+
+Qwen4-35B-A3B now runs in the same image as Qwen3.8-Flash-Next and Qwen3.8-27B, built for many sessions at once. Flash-Next gets faster prefill and decode with the same answers, and prompt lookup now speeds up sampled requests too.
+
+### Added
+
+- **Qwen4-35B-A3B: text only for now (vision coming in a later release).** Everything lives in one Hugging Face repository, `peonist-ai/halogen-qwen4-35b-a3b-ht4`: the checkpoint `qwen4-35b-a3b-ht4.hgn` (18.4 GB), its lookup table `qwen4-35b-a3b-ht4-ngram.hgn` (20.5 GB) and its draft head `qwen4-35b-a3b-drafter-v1.hgn` (56 MB). Put them in your models folder and start with `-e HALOGEN_CHECKPOINT=/models/qwen4-35b-a3b-ht4.hgn`. The model id is `halogen-qwen4-35b-a3b`. The server picks the engine from the checkpoint file, as for the other two models.
+- **Many sessions at once on Qwen4-35B-A3B.** The concurrency mode is on by default. Up to 64 streams decode in one pass: 436 tok/s in total at 64 streams and 238 at 8 (greedy; 408 and 219 sampled). One stream decodes at 161 tok/s (134 sampled). Prefill runs at about 3,400 tok/s at 8k tokens and 3,300 at 32k. All on one Ryzen AI Max+ 395 machine, the draft head on; the 8- and 64-stream figures need `HALOGEN_KV_SLOTS=64` (the default is 4 slots).
+- **Drafting on Qwen4-35B-A3B.** The trained draft head works for up to 8 streams. Prompt lookup also works under sampling, and the output distribution is exactly the one you get without it.
+- **Prompt lookup under sampling on Flash-Next.** Requests with a temperature above zero can now draft from the request's own text, on by default. The output distribution is unchanged. Greedy requests are byte-identical to before.
+
+### Changed
+
+- **Flash-Next prefill is about 3% faster on the ht43 checkpoint**, from new routed-expert prefill kernels (+3.8% at 8k tokens, +3.3% at 32k, measured against 0.21.0 on the same machine). Decode is up to 1.5% faster on both checkpoints. Output is identical to 0.21.0's: the same tokens and the same probabilities.
+- The DeltaNet state is now written at the end of the step instead of in the middle. Output is byte-identical, and it is on by default.
+- The container log is quieter.
+- A volume that holds a Flash-Next file and the 27B file now starts Flash-Next by default, including with `qwen38-flash-next-ht43.hgn`. Name the 27B with `HALOGEN_CHECKPOINT` to serve it. (#284, thanks @wahaaa5)
+
+### Fixed
+
+- **Qwen3.8-27B with `HALOGEN_KV8=1` no longer stops on a long cold prompt.** Its attention now reads the 8-bit cache directly. The cache takes 45% less memory, which is 16 GiB less at the default pool. It stays opt-in. (#284, thanks @wahaaa5)
+- **Qwen3.8-27B adapters:** a folder where every adapter is refused no longer stops the server from starting. Each refusal is named in the log and in `/health`. `linear_attn.out_proj` is now a supported LoRA target. (#286, thanks @bogdan-d)
+- **Qwen3.8-27B on a smaller host:** the checkpoint pin now uses a floor sized for the 27B's own KV pool and working memory, never above 16 GiB, instead of Flash-Next's. A 32 GB host can start it with a small configuration. (#287, thanks @sbender82)
+
+### Documentation
+
+- New page for Qwen4-35B-A3B: getting the files, starting it, what it costs in memory.
+- The performance page has the 0.22.0 numbers for Qwen4-35B-A3B and Flash-Next.
+
 ## 0.21.0
 
 Qwen3.8-27B now runs in the same image as Qwen3.8-Flash-Next: name its checkpoint and the server serves it, with vision
