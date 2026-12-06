@@ -59,6 +59,14 @@ checkpoint, with no setting. On Docker, replace `--group-add keep-groups` with `
 The weights repository carries a `tokenizer/` folder, which `HALOGEN_DOWNLOAD` fetches with the checkpoint. It is the
 upstream's own, and it is not the same as Flash-Next's, so use this one for this model.
 
+If you downloaded the files before 2026-12-06 14:43 UTC, the folder lacks `generation_config.json`, which names the
+model's second end-of-turn token: without it a reply that ends on that token runs to `max_tokens`, and the startup log
+says `NOTE no generation_config.json`. Fetch it into the same folder and restart:
+
+```bash
+hf download peonist-ai/halogen-qwen4-35b-a3b-ht4 tokenizer/generation_config.json --local-dir ~/halogen-models-qwen4
+```
+
 ## Using it
 
 The API is OpenAI-compatible on port 8731.

@@ -20,6 +20,7 @@ Qwen4-35B-A3B now runs in the same image as Qwen3.8-Flash-Next and Qwen3.8-27B, 
 
 ### Fixed
 
+- **A GGUF's disk prompt cache now survives a restart.** With `HALOGEN_GGUF_CACHE` set, the first start writes the repack and every later start keeps the same cache key, so cached prompts are found again. The first start after upgrading is cold once. (#283, thanks @gunchev)
 - **Qwen3.8-27B with `HALOGEN_KV8=1` no longer stops on a long cold prompt.** Its attention now reads the 8-bit cache directly. The cache takes 45% less memory, which is 16 GiB less at the default pool. It stays opt-in. (#284, thanks @wahaaa5)
 - **Qwen3.8-27B adapters:** a folder where every adapter is refused no longer stops the server from starting. Each refusal is named in the log and in `/health`. `linear_attn.out_proj` is now a supported LoRA target. (#286, thanks @bogdan-d)
 - **Qwen3.8-27B on a smaller host:** the checkpoint pin now uses a floor sized for the 27B's own KV pool and working memory, never above 16 GiB, instead of Flash-Next's. A 32 GB host can start it with a small configuration. (#287, thanks @sbender82)
