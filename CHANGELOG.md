@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.22.1
+
+You can now quantize your own fine-tunes of Qwen4-35B-A3B and Qwen3.8-Flash-Next into halogen checkpoints with one command, calibrated on your own text.
+
+### Added
+
+- **`halogen quant` turns a fine-tune into a halogen checkpoint, calibrated on your text.** Point it at a BF16 safetensors folder or a Hugging Face repo id and give it your text: `halogen quant /finetunes/my-finetune --text train.jsonl`. It reads the model from `config.json`, runs your text through the published checkpoint to calibrate, encodes, checks the new file, serves it once, and writes its card. `.jsonl` lines with `"messages"` (rendered with the model's own chat template) or `"text"` work, and so does plain text. `--records DIR` uses your server's request records instead.
+  - **Qwen4-35B-A3B:** writes a standalone `NAME.hgn` and its lookup table `NAME-ngram.hgn`. Every linear layer, the routed experts included, is encoded on your calibration. About an hour and a half on a Ryzen AI Max+ 395, after a calibration of a few minutes. Calibrated on its own on the same amount of text as the published file, the result matches the published file's quality. The published `qwen4-35b-a3b-ht4.hgn`, its lookup table and its `tokenizer/` folder must be in your models folder.
+  - **Qwen3.8-Flash-Next:** writes `NAME.delta.hgn` beside the published `qwen38-flash-next-ht43.hgn` (or a standalone file with `--full`). Only the tensors your fine-tune changed are encoded again, and changed routed experts are now encoded too.
+  - Without text, `halogen quant` stops and tells you how to give it. It warns when the text is under 262,144 tokens, the amount the published files were calibrated on.
+- **`halogen calibrate`** keeps one calibration by name for several fine-tunes on the same text: `halogen calibrate --text train.jsonl --name mytext`, then `halogen quant SOURCE --calibration mytext`. The same text on the same published file is only calibrated once either way.
+- **`halogen` runs inside the image.** `podman run ... halogen-flash-server:0.22.1 halogen quant ...` runs every step in that one container: nothing is installed on your computer, and a new image brings a new `halogen`. Copying the command out of the image (`front-door`) still works. See [Quantize your own fine-tune](docs/quantize.md).
+
+### Changed
+
+- The server looks for a checkpoint's own lookup table beside it (`NAME-ngram.hgn`) before the published one.
+- `halogen verify` and quality cards now work on Qwen4-35B-A3B files.
+
 ## 0.22.0
 
 Qwen4-35B-A3B now runs in the same image as Qwen3.8-Flash-Next and Qwen3.8-27B, built for many sessions at once. Flash-Next gets faster prefill and decode with the same answers, and prompt lookup now speeds up sampled requests too.

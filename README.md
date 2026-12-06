@@ -69,8 +69,8 @@ on the published image with `HALOGEN_KV_SLOTS=64` for the 64 streams (see
 [Measured](docs/performance.md#0220-qwen4-35b-a3b-new-flash-next-qwen38-27b)).
 [The Qwen4-35B-A3B page](docs/qwen4-35b-a3b.md) has the files and the setup.
 
-0.22.0: Qwen4-35B-A3B joins Flash-Next and Qwen3.8-27B in the same image, built for many sessions at once. Flash-Next
-prefills faster and drafts from the request's own text under sampling too, with the same answers ([CHANGELOG](CHANGELOG.md)).
+0.22.1: `halogen quant` turns your own fine-tune of Qwen4-35B-A3B or Flash-Next into a halogen checkpoint calibrated
+on your text, and `halogen` runs inside the image ([Quantize your own fine-tune](docs/quantize.md), [CHANGELOG](CHANGELOG.md)).
 
 Since 0.7.0 the engine also opens a **llama.cpp GGUF** of this model directly:
 point it at the file you already have (unsloth's `UD-IQ4_XS`, say) and it
@@ -117,7 +117,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.0
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.1
 ```
 
 The weights come from

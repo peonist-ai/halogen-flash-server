@@ -2,6 +2,8 @@
 # halogen-flash-server: source shipped as-is, comments stripped. The README is the documentation.
 set -euo pipefail
 
+if [ "${1:-}" = halogen ]; then shift; exec /opt/halogen/bin/halogen "$@"; fi
+
 export HSA_DISABLE_COREDUMP_ON_EXCEPTION="${HSA_DISABLE_COREDUMP_ON_EXCEPTION:-1}"
 ulimit -c 0
 
@@ -484,7 +486,7 @@ companions_missing() {
   elif [ "$base" = "qwen38-flash-next-w4b.hgn" ]; then
     [ -f "$dir/${base%.hgn}.overlay.hgn" ] || echo "${base%.hgn}.overlay.hgn"
   elif [ -z "${HALOGEN_NGRAM_TABLE:-}" ] && ckpt_facts && [ "$CK_HAS_TABLE" = "0" ]; then
-    [ -f "$dir/$NGRAM_TABLE_NAME" ] || echo "$NGRAM_TABLE_NAME"
+    [ -f "$dir/$NGRAM_TABLE_NAME" ] || [ -f "$dir/${base%.hgn}-ngram.hgn" ] || echo "$NGRAM_TABLE_NAME"
   fi
   return 0
 }
@@ -718,6 +720,9 @@ check_ngram_table() {
     exit 1
   fi
   local t dir; dir="$(dirname "$HALOGEN_CHECKPOINT")"; t="$dir/$NGRAM_TABLE_NAME"
+
+  local own="${HALOGEN_CHECKPOINT%.hgn}-ngram.hgn"
+  if [ "$own" != "$HALOGEN_CHECKPOINT" ] && [ -f "$own" ]; then t="$own"; fi
 
   local tried=""
   if [ ! -f "$t" ] && [ -n "${HALOGEN_DOWNLOAD:-}" ] && [ -w "$dir" ]; then
@@ -2352,7 +2357,7 @@ start_npu_alone() {
 }
 
 case "${1:-all}" in
-  inspect|verify|ppl|niah|head|profile|front-door) echo "halogen: halogen-flash-server ${HALOGEN_IMAGE_VERSION:-unknown}, mode $1" >&2 ;;
+  inspect|verify|ppl|niah|head|profile|front-door|halogen) echo "halogen: halogen-flash-server ${HALOGEN_IMAGE_VERSION:-unknown}, mode $1" >&2 ;;
   *) echo "halogen: halogen-flash-server ${HALOGEN_IMAGE_VERSION:-unknown}, mode ${1:-all}" ;;
 esac
 
@@ -2517,6 +2522,11 @@ inspect|verify|ppl|niah)
   fi
   exec "$ENGINE_TOOLS" "$MODE" "$FILE" "$@"
   ;;
+halogen)
+
+  shift
+  exec /opt/halogen/bin/halogen "$@"
+  ;;
 front-door)
 
   exec cat "${_hg_front_door:-/opt/halogen/bin/halogen}"
@@ -2585,5 +2595,5 @@ profile)
   exec "${_hg_tools:-$ENGINE_TOOLS}" route-count "$FILE" "$@"
   ;;
 *) [ "${1:-}" = npu ] && echo "halogen: there is no npu mode any more: the NPU's models run in the default mode beside the Flash model; set HALOGEN_NPU_MODELS (and drop the npu argument)." >&2
-   echo "usage: entrypoint.sh [all|engine|api|bench|sweep|convert IN.gguf OUT.hgn|inspect|verify|ppl|niah [FILE] ...|head SUBCOMMAND ...|profile count ...|front-door]" >&2; exit 2 ;;
+   echo "usage: entrypoint.sh [all|engine|api|halogen COMMAND ...|bench|sweep|convert IN.gguf OUT.hgn|inspect|verify|ppl|niah [FILE] ...|head SUBCOMMAND ...|profile count ...|front-door]" >&2; exit 2 ;;
 esac

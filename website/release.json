@@ -1,7 +1,11 @@
 {
-  "version": "0.22.0",
+  "version": "0.22.1",
   "release_date": "2026-12-06",
   "patch_notes": [
+    {
+      "version": "0.22.1",
+      "text": "Quantize your own fine-tunes of Qwen4-35B-A3B and Qwen3.8-Flash-Next with one command, `halogen quant`, calibrated on your own text: it calibrates, encodes, checks the new file, serves it once and writes its card. `halogen` now runs inside the image, so nothing is installed on your computer."
+    },
     {
       "version": "0.22.0",
       "text": "Qwen4-35B-A3B now runs in the same image as Qwen3.8-Flash-Next and Qwen3.8-27B, text only for now, built for many sessions at once: up to 64 streams decode in one pass. Flash-Next prefills about 3% faster on ht43 with the same answers, and prompt lookup now drafts under sampling too while keeping the output distribution exact."
@@ -9,10 +13,6 @@
     {
       "version": "0.21.0",
       "text": "Qwen3.8-27B now runs in the same image as Qwen3.8-Flash-Next, with image input and LoRA adapters: name its checkpoint (qwen38-27b-ht4.hgn, 12.8 GiB) and the server serves it. Flash-Next is unchanged. Several API keys now get separate prompt caches, and an opt-in web search for /v1/messages, fixes for invented conversation turns after an end-of-turn and for a string seed in speech requests."
-    },
-    {
-      "version": "0.20.7",
-      "text": "The concurrency mode is now the default, and a single request is at least as fast as before: several requests at once get up to about 30% more total throughput than the previous default mode, and a temperature-0 reply no longer changes with the number of concurrent requests. A faster draft head (a 1.39 GiB file fetched beside the checkpoint) and faster single-request decode on both checkpoints. HALOGEN_CONC_MODE=0 starts the previous default mode."
     }
   ],
   "figures": {
