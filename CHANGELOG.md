@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.22.2
+
+Qwen4-35B-A3B reads images.
+
+### Added
+
+- **Images on Qwen4-35B-A3B.** Put `qwen4-35b-a3b-vision.hgn` (893 MB, in `peonist-ai/halogen-qwen4-35b-a3b-ht4`) beside the checkpoint and add `-e HALOGEN_VISION_TOWER=1`. `HALOGEN_DOWNLOAD` now fetches it with the checkpoint. The request shapes, limits and what to expect are the same as for Flash-Next and Qwen3.8-27B: see [Images](docs/images.md). Without the flag the server loads nothing for images and Qwen4-35B-A3B runs exactly as in 0.22.1.
+- Images work with many sessions at once: a request with an image can join the streams already decoding.
+
+### Changed
+
+- Qwen4-35B-A3B's text serving is unchanged: the same engine as 0.22.1, and the same GEMM tuning for text.
+
 ## 0.22.1
 
 You can now quantize your own fine-tunes of Qwen4-35B-A3B and Qwen3.8-Flash-Next into halogen checkpoints with one command, calibrated on your own text.

@@ -61,7 +61,7 @@ distribution stays exactly the one you get without it.
 [Measured](docs/performance.md#0210-qwen38-27b-new-and-flash-next-unchanged)). Images and LoRA adapters work on it too;
 [the Qwen3.8-27B page](docs/qwen3.8-27b.md) has the files and the setup.
 
-**Qwen4-35B-A3B** runs in the same image, text only for now (vision coming in a later release): put
+**Qwen4-35B-A3B** runs in the same image, and reads images since 0.22.2: put
 `qwen4-35b-a3b-ht4.hgn` (18.4 GB), its lookup table and its draft head from `peonist-ai/halogen-qwen4-35b-a3b-ht4` in your
 models folder and name the checkpoint with `HALOGEN_CHECKPOINT`. It is built for many sessions at once: 436 tok/s in total
 at 64 streams and 161 tok/s on one stream (greedy), prefill about 3,400 / 3,300 tok/s at 8,192 / 32,768 tokens, measured
@@ -69,8 +69,10 @@ on the published image with `HALOGEN_KV_SLOTS=64` for the 64 streams (see
 [Measured](docs/performance.md#0220-qwen4-35b-a3b-new-flash-next-qwen38-27b)).
 [The Qwen4-35B-A3B page](docs/qwen4-35b-a3b.md) has the files and the setup.
 
-0.22.1: `halogen quant` turns your own fine-tune of Qwen4-35B-A3B or Flash-Next into a halogen checkpoint calibrated
-on your text, and `halogen` runs inside the image ([Quantize your own fine-tune](docs/quantize.md), [CHANGELOG](CHANGELOG.md)).
+0.22.2: Qwen4-35B-A3B reads images: put `qwen4-35b-a3b-vision.hgn` beside the checkpoint and add
+`-e HALOGEN_VISION_TOWER=1` ([Images](docs/images.md), [CHANGELOG](CHANGELOG.md)). Since 0.22.1 `halogen quant` turns
+your own fine-tune of Qwen4-35B-A3B or Flash-Next into a halogen checkpoint calibrated on your text
+([Quantize your own fine-tune](docs/quantize.md)).
 
 Since 0.7.0 the engine also opens a **llama.cpp GGUF** of this model directly:
 point it at the file you already have (unsloth's `UD-IQ4_XS`, say) and it
@@ -117,7 +119,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.1
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.2
 ```
 
 The weights come from

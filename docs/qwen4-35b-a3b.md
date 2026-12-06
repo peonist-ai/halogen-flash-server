@@ -4,7 +4,7 @@ Since 0.22.0 the same image that serves Qwen3.8-Flash-Next and Qwen3.8-27B also 
 picks the engine from the checkpoint file you name, so there is no second image and no mode to set. The other two
 models are unchanged.
 
-The model id is `halogen-qwen4-35b-a3b`. It is text only for now (vision coming in a later release). Numbers are on
+The model id is `halogen-qwen4-35b-a3b`. It reads images since 0.22.2 (see Images below). Numbers are on
 the [Measured](performance.md) page.
 
 ## Getting the files
@@ -16,6 +16,7 @@ The weights are in [peonist-ai/halogen-qwen4-35b-a3b-ht4](https://huggingface.co
 | `qwen4-35b-a3b-ht4.hgn` | 18.4 GB | the checkpoint, 4 bits a weight |
 | `qwen4-35b-a3b-ht4-ngram.hgn` | 20.5 GB | the lookup table the model reads at layer 1 |
 | `qwen4-35b-a3b-drafter-v1.hgn` | 56 MB | a trained draft head for speculative decoding |
+| `qwen4-35b-a3b-vision.hgn` | 893 MB | optional: the vision tower, for images (0.22.2 and later) |
 | `tokenizer/` | | the upstream's tokenizer folder, byte for byte |
 
 Either let the container fetch them on first start:
@@ -26,7 +27,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen4-35b-a3b-ht4 \
   -v ~/halogen-models-qwen4:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.1
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.2
 ```
 
 or download them yourself into a models folder:
@@ -48,7 +49,7 @@ podman run --rm -p 8731:8731 \
   -e HALOGEN_CHECKPOINT=/models/qwen4-35b-a3b-ht4.hgn \
   -v ~/halogen-models-qwen4:/models:ro \
   -v ~/halogen-models-qwen4/tokenizer:/tokenizer:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.1
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.2
 ```
 
 The server reads the file itself to choose the engine. The lookup table and the draft head are found beside the
@@ -74,8 +75,9 @@ The API is OpenAI-compatible on port 8731.
 - **Chat:** thinking and non-thinking both work. The model's template takes the reasoning effort levels `low`, `high`,
   `xhigh` and `off`. Another name maps to the nearest one (a client's `medium` runs as `high`).
 - **Tools:** tool calls work.
-- **Images:** text only for now (vision coming in a later release). A request with an image is refused with an error
-  that names vision.
+- **Images:** put `qwen4-35b-a3b-vision.hgn` beside the checkpoint and add `-e HALOGEN_VISION_TOWER=1`. The request
+  shapes, limits and what to expect are on the [Images](images.md) page and are the same as for Flash-Next. Without the
+  flag the server loads nothing for images, and a request with an image is refused with an error that names vision.
 
 ## Many sessions at once
 
