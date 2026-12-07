@@ -14,7 +14,7 @@ step runs in that one container. Make an alias once (podman; on Docker, use `--g
 alias halogen='podman run --rm -it --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined --security-opt label=disable --ipc=host --ulimit memlock=-1:-1 \
   -v ~/halogen-models:/models -v ~/finetunes:/finetunes:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.2 halogen'
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.3 halogen'
 ```
 
 - Your models folder goes at `/models`. A relative path (`--text train.jsonl`, a file to check) is read from there.
@@ -25,7 +25,7 @@ If you would rather have `halogen` on your computer, copy it out of the image. I
 step itself (podman if installed, else docker), and paths are your own:
 
 ```bash
-podman run --rm ghcr.io/peonist-ai/halogen-flash-server:0.22.2 front-door > halogen && chmod +x halogen
+podman run --rm ghcr.io/peonist-ai/halogen-flash-server:0.22.3 front-door > halogen && chmod +x halogen
 ```
 
 ## What you need

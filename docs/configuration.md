@@ -424,7 +424,7 @@ on the reference machine:
 | quality at 1k-32k | perplexity +0.4-0.6% on three corpora (most of it above 8k positions); the 240-case retrieval battery reads 236/240 against 238/240 unscaled, chat register 100% at every depth in both |
 | speculative decode at 8k-30k context | accepts 5-15 points fewer drafts, about 10% slower than unscaled |
 | above 32k | needle retrieval, chat register, three needles at three positions: 9/9 at 262,144 unscaled, 9/9 scaled, 9/9 at 1,000,000 |
-| memory | a 1M KV cache is ~25 GB, which on a 128 GB machine leaves no room for the default prefill arena: past the native context the server caps `HALOGEN_MAX_TOK` at 16384 (prefill about 9% slower) and prints it |
+| memory | a 1M KV cache is ~25 GB, which on a 128 GB machine leaves no room for the default prefill arena: past the native context the server caps `HALOGEN_MAX_TOK` at 16384 (prefill about 9% slower) and prints it. Qwen4-35B-A3B's native context is 1M: it keeps 32,768 unless the KV pool and that working memory together exceed the GPU memory limit the driver reports, and then caps at 16384, prints why, and keeps the pool you set |
 
 A 1,004,581-token prompt prefills in 17.9 minutes (937 tok/s, served, cold)
 and decodes at 38 tok/s with the default speculative drafter, 32 serial in
@@ -559,7 +559,7 @@ podman run --rm --name halogen -p 8731:8731 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
   -v ~/halogen-records:/records -e HALOGEN_RECORD_DIR=/records \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.2
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
 ```
 
 The startup log then says `request records ON in /records`, with the text

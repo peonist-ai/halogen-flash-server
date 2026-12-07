@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.22.3
+
+Qwen4-35B-A3B samples with Qwen's own settings when a client sends none, and keeps its full prefill arena at a 1M context.
+
+### Changed
+
+- **Qwen4-35B-A3B samples by default.** A request that sends no `temperature` now uses Qwen's thinking-mode settings (temperature 1.0, top_p 0.95, top_k 20) instead of greedy decoding, which Qwen warns can loop in long reasoning. A request that sends its own values keeps them, and `temperature: 0` stays greedy. `-e HALOGEN_TEMPERATURE=0` restores greedy as the server default. Flash-Next and Qwen3.8-27B are unchanged. One stream decodes at the sampled speed (134 tok/s rather than 161 greedy on our machine) unless the request asks for greedy.
+- **Qwen4-35B-A3B at a 1M context keeps `HALOGEN_MAX_TOK` 32,768** unless the KV pool and that working memory together exceed the GPU memory limit the driver reports. Then it caps at 16,384, prints why, and keeps the pool you set. Before, any context past 262,144 capped it.
+- Qwen4-35B-A3B decodes slightly faster with 2 to 8 sessions at once. Replies are unchanged.
+
+### Added
+
+- **`HALOGEN_THINK_PRESENCE_PENALTY`** (Qwen4-35B-A3B only, off by default): a presence penalty applied only inside the thinking block, so the final answer and tool calls are left alone. For long agent sessions that loop in their reasoning; `1.5` is the value Qwen suggests for the presence penalty. Like any presence penalty it can add some Chinese text to replies. It applies to requests that sample and send no `presence_penalty` of their own.
+
 ## 0.22.2
 
 Qwen4-35B-A3B reads images.

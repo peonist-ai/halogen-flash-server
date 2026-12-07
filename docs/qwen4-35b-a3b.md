@@ -27,7 +27,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen4-35b-a3b-ht4 \
   -v ~/halogen-models-qwen4:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.2
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
 ```
 
 or download them yourself into a models folder:
@@ -49,7 +49,7 @@ podman run --rm -p 8731:8731 \
   -e HALOGEN_CHECKPOINT=/models/qwen4-35b-a3b-ht4.hgn \
   -v ~/halogen-models-qwen4:/models:ro \
   -v ~/halogen-models-qwen4/tokenizer:/tokenizer:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.2
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
 ```
 
 The server reads the file itself to choose the engine. The lookup table and the draft head are found beside the
@@ -91,6 +91,13 @@ The default is 4 slots. To serve up to 64 sessions at once, add
 `-e HALOGEN_KV_SLOTS=64 -e HALOGEN_KV_POOL_POSITIONS=393216` to the command above.
 
 Prompt lookup works under sampling too and keeps the output distribution exact. Greedy output is unchanged by it.
+
+**Sampling.** Since 0.22.3 a request that sends no `temperature` samples with Qwen's thinking-mode settings
+(temperature 1.0, top_p 0.95, top_k 20), as Qwen's model card recommends; greedy decoding can loop in long reasoning.
+A request's own values win, and `temperature: 0` is greedy. `-e HALOGEN_TEMPERATURE=0` makes greedy the server default
+again. For long agent sessions that still loop in their reasoning, `-e HALOGEN_THINK_PRESENCE_PENALTY=1.5` applies a
+presence penalty only inside the thinking block (off by default; like any presence penalty it can add some Chinese text
+to replies).
 
 | | tok/s |
 |---|---|
