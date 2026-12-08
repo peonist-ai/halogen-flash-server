@@ -41,8 +41,9 @@ lower and the higher machine:
 Decode rows: each stream its own 3,840-token prompt from coding and agent conversations (Qwen4's own chat format),
 every stream decoding its full length (3,200 tokens at 1 stream, 1,000 at 8, 300 at 64), the draft head on (it drafts
 up to 8 streams at once), the mean of two runs; sampled is temperature 0.6, top-k 20, top-p 0.95. The image's defaults
-plus `HALOGEN_KV_SLOTS=64` and `HALOGEN_KV_POOL_POSITIONS=393216` (what serving 64 sessions at once needs; the default
-is 4 slots), on the engine's own socket (the image's `engine` mode), so no HTTP front end is in the number. Prefill:
+plus `HALOGEN_KV_SLOTS=64` and `HALOGEN_KV_POOL_POSITIONS=393216` (the minimum for these short streams, 6,144 positions
+each; many sessions with long contexts need a much larger pool, sized on the
+[Qwen4-35B-A3B](qwen4-35b-a3b.md#many-sessions-at-once) page; the default is 4 slots), on the engine's own socket (the image's `engine` mode), so no HTTP front end is in the number. Prefill:
 `sweep` at the defaults.
 
 **Flash-Next** against 0.21.0, same machine, the image's own `bench` and `sweep`, four pairs each:
