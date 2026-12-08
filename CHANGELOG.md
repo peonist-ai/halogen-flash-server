@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.4
+
+A faster draft head for Qwen4-35B-A3B.
+
+### Changed
+
+- **Qwen4-35B-A3B drafts with a new head, `qwen4-35b-a3b-drafter-v2.hgn` (510 MB).** It starts from the draft head Qwen updated on 2026-12-07 and is trained further on this server's own outputs. Decode is about 4% faster at 1 and 2 sessions with greedy requests and 3 to 5% faster with sampled requests (one session: +3.7% greedy, +5.0% sampled). Replies are unchanged: the model checks every drafted token. With `HALOGEN_DOWNLOAD` the server fetches the new file beside the checkpoint; a models folder that holds only `qwen4-35b-a3b-drafter-v1.hgn` keeps drafting with it.
+
 ## 0.22.3
 
 Qwen4-35B-A3B samples with Qwen's own settings when a client sends none, and keeps its full prefill arena at a 1M context.

@@ -23,7 +23,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-27b-ht4 \
   -v ~/halogen-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.4
 ```
 
 or download them yourself into a models folder:
@@ -42,7 +42,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_CHECKPOINT=/models/qwen38-27b-ht4.hgn \
   -v ~/halogen-models:/models:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.4
 ```
 
 A models folder that holds only this checkpoint serves it with no setting. The server reads the file itself to choose

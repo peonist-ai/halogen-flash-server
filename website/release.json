@@ -1,7 +1,11 @@
 {
-  "version": "0.22.3",
-  "release_date": "2026-12-07",
+  "version": "0.22.4",
+  "release_date": "2026-12-08",
   "patch_notes": [
+    {
+      "version": "0.22.4",
+      "text": "Qwen4-35B-A3B drafts with a new draft head, qwen4-35b-a3b-drafter-v2.hgn (510 MB): Qwen's 2026-12-07 head trained further on this server's outputs. Decode about 4% faster at 1 and 2 sessions greedy, 3 to 5% sampled; replies unchanged. A models folder with only the v1 head keeps using it."
+    },
     {
       "version": "0.22.3",
       "text": "Qwen4-35B-A3B samples with Qwen's own thinking settings (temperature 1.0, top_p 0.95, top_k 20) when a request sends none, instead of decoding greedy; temperature 0 stays greedy. At a 1M context it keeps its full prefill arena when the GPU memory allows. New, off by default: HALOGEN_THINK_PRESENCE_PENALTY, a presence penalty only inside the thinking block."
@@ -9,10 +13,6 @@
     {
       "version": "0.22.2",
       "text": "Qwen4-35B-A3B reads images: put qwen4-35b-a3b-vision.hgn (893 MB) beside the checkpoint and add HALOGEN_VISION_TOWER=1. The same request shapes and limits as Flash-Next and Qwen3.8-27B, and an image request can join the streams already decoding. Text serving is unchanged."
-    },
-    {
-      "version": "0.22.1",
-      "text": "Quantize your own fine-tunes of Qwen4-35B-A3B and Qwen3.8-Flash-Next with one command, `halogen quant`, calibrated on your own text: it calibrates, encodes, checks the new file, serves it once and writes its card. `halogen` now runs inside the image, so nothing is installed on your computer."
     }
   ],
   "figures": {

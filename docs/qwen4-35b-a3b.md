@@ -15,7 +15,7 @@ The weights are in [peonist-ai/halogen-qwen4-35b-a3b-ht4](https://huggingface.co
 |---|---|---|
 | `qwen4-35b-a3b-ht4.hgn` | 18.4 GB | the checkpoint, 4 bits a weight |
 | `qwen4-35b-a3b-ht4-ngram.hgn` | 20.5 GB | the lookup table the model reads at layer 1 |
-| `qwen4-35b-a3b-drafter-v1.hgn` | 56 MB | a trained draft head for speculative decoding |
+| `qwen4-35b-a3b-drafter-v2.hgn` | 510 MB | the trained draft head for speculative decoding (0.22.4 and later; 0.22.0 to 0.22.3 use `qwen4-35b-a3b-drafter-v1.hgn`, 56 MB) |
 | `qwen4-35b-a3b-vision.hgn` | 893 MB | optional: the vision tower, for images (0.22.2 and later) |
 | `tokenizer/` | | the upstream's tokenizer folder, byte for byte |
 
@@ -27,7 +27,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen4-35b-a3b-ht4 \
   -v ~/halogen-models-qwen4:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.4
 ```
 
 or download them yourself into a models folder:
@@ -49,7 +49,7 @@ podman run --rm -p 8731:8731 \
   -e HALOGEN_CHECKPOINT=/models/qwen4-35b-a3b-ht4.hgn \
   -v ~/halogen-models-qwen4:/models:ro \
   -v ~/halogen-models-qwen4/tokenizer:/tokenizer:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.4
 ```
 
 The server reads the file itself to choose the engine. The lookup table and the draft head are found beside the

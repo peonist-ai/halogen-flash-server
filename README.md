@@ -69,8 +69,9 @@ on the published image with `HALOGEN_KV_SLOTS=64` for the 64 streams (see
 [Measured](docs/performance.md#0220-qwen4-35b-a3b-new-flash-next-qwen38-27b)).
 [The Qwen4-35B-A3B page](docs/qwen4-35b-a3b.md) has the files and the setup.
 
-0.22.3: Qwen4-35B-A3B samples with Qwen's own settings when a client sends none, instead of decoding greedy
-([CHANGELOG](CHANGELOG.md)). Since 0.22.2 Qwen4-35B-A3B reads images: put `qwen4-35b-a3b-vision.hgn` beside the
+0.22.4: Qwen4-35B-A3B drafts with a new, faster draft head (`qwen4-35b-a3b-drafter-v2.hgn`; decode about 4% faster
+at 1 session, [CHANGELOG](CHANGELOG.md)). Since 0.22.3 Qwen4-35B-A3B samples with Qwen's own settings when a client
+sends none. Since 0.22.2 Qwen4-35B-A3B reads images: put `qwen4-35b-a3b-vision.hgn` beside the
 checkpoint and add `-e HALOGEN_VISION_TOWER=1` ([Images](docs/images.md)). Since 0.22.1 `halogen quant` turns
 your own fine-tune of Qwen4-35B-A3B or Flash-Next into a halogen checkpoint calibrated on your text
 ([Quantize your own fine-tune](docs/quantize.md)).
@@ -120,7 +121,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.3
+  ghcr.io/peonist-ai/halogen-flash-server:0.22.4
 ```
 
 The weights come from

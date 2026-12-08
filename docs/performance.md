@@ -6,6 +6,23 @@ checkpoint a machine, with the conditions each table names. Decode depends
 on how predictable the text is: quote the row for the kind of text you
 run, never one number for all of them.
 
+## 0.22.4, Qwen4-35B-A3B's draft head v2
+
+Qwen4-35B-A3B with `qwen4-35b-a3b-drafter-v2.hgn` against the same image serving `qwen4-35b-a3b-drafter-v1.hgn`,
+everything else identical: one machine, the image's defaults (4 slots, a 65,536-token context), 12 pairs of fresh
+servers in alternating order, a fixed set of chat, code, tool-calling and agent requests the head never saw in training,
+384 tokens a reply, decode tokens per second per session. Greedy is temperature 0; sampled is temperature 1.0, top_k 20,
+top_p 0.95. The change and its 95% interval:
+
+| sessions at once | greedy | sampled |
+|---|---|---|
+| 1 | +3.7% [+3.5, +3.9] | +5.0% [+2.7, +7.4] |
+| 2 | +3.3% [+3.1, +3.6] | +2.9% [+1.1, +4.7] |
+| 4 | +0.8% [+0.2, +1.5] | +3.2% [+1.4, +5.0] |
+
+One session greedy went from about 123 to 128 tokens per second on this request set. Replies are unchanged: at 1 and 2
+sessions every greedy reply was identical across all runs of both heads.
+
 ## 0.22.0, Qwen4-35B-A3B (new), Flash-Next, Qwen3.8-27B
 
 **Qwen4-35B-A3B** (`qwen4-35b-a3b-ht4.hgn` with its lookup table and draft head beside it; text only for now, vision
@@ -600,8 +617,8 @@ produced byte-identical output on every case**, on both checkpoints.
 Reproduce the numbers with the benchmarks baked into the image:
 
 ```bash
-podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.22.3 bench serial,mtp 256 low 3
-podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.22.3 sweep -p 8192,32768 -n 128
+podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.22.4 bench serial,mtp 256 low 3
+podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.22.4 sweep -p 8192,32768 -n 128
 ```
 
 Run the sweep with the prompt cache off, as above. It repeats one prompt per
