@@ -87,8 +87,28 @@ The concurrency mode is on by default:
 - 9 to 16 streams run together.
 - 17 to 64 streams decode in one wide pass.
 
-The default is 4 slots. To serve up to 64 sessions at once, add
-`-e HALOGEN_KV_SLOTS=64 -e HALOGEN_KV_POOL_POSITIONS=393216` to the command above.
+The default is 4 slots. `HALOGEN_KV_SLOTS` sets how many requests generate at once. `HALOGEN_KV_POOL_POSITIONS`
+sets how much conversation all sessions hold between them, and for agents it is the setting that decides how many can
+run. Every live session keeps its prompt plus its `max_tokens` in the pool, between turns too (the chat default budget
+is 8,192). A request that does not fit waits; when the pool is still short, the least recently used conversation is
+forgotten and its next turn starts cold. So size the pool to your sessions:
+
+`pool >= sessions x (prompt + max_tokens)`
+
+On this model a position costs about 24.7 KiB (about 14.1 KiB with `HALOGEN_KV8=1`). With 64 slots:
+
+| pool | each of 64 sessions holds | KV |
+|---|---|---|
+| 393,216 | 6,144: short chats only, less than one default answer budget | 9.3 GiB |
+| 1,048,576 | 16,384 | 24.7 GiB |
+| 2,097,152 | 32,768 | 28.2 GiB with `HALOGEN_KV8=1`; 16-bit does not fit a 128 GB machine |
+
+Agents with long contexts fit fewer at once: a 2,097,152 pool holds about 20 sessions of 100k (prompt plus budget).
+Slots past the number of sessions the pool can hold buy nothing, so for agents size both, for example
+`-e HALOGEN_KV_SLOTS=32 -e HALOGEN_KV_POOL_POSITIONS=1048576` for 32 sessions of 32k. The server fits the pool to the
+machine at startup: when it lowers it, the log says `LOWERING THE POOL TO N`, and every request line ends with
+`pool N/<positions>`. The full rules are on the
+[Configuration](configuration.md#context-and-memory-one-kv-pool-several-conversations) page.
 
 Prompt lookup works under sampling too and keeps the output distribution exact. Greedy output is unchanged by it.
 
