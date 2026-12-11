@@ -143,7 +143,7 @@ this server unchanged. Beside them sit halogen's own counters.
 
 | metric | what it is |
 |---|---|
-| `llamacpp:prompt_tokens_total`, `llamacpp:tokens_predicted_total`, and their `_seconds_total` counters | the engine's own per-request numbers, summed (`prompt_n` is the processed count) |
+| `llamacpp:prompt_tokens_total`, `llamacpp:tokens_predicted_total`, and their `_seconds_total` counters | the engine's own per-request numbers, summed (`prompt_n` is the processed count); they move while a request runs, the prompt as it is read and the tokens as they are generated |
 | `llamacpp:prompt_tokens_seconds`, `llamacpp:predicted_tokens_seconds` | rates over the requests since the last scrape |
 | `llamacpp:requests_processing`, `llamacpp:requests_deferred` | queue state |
 | `llamacpp:kv_cache_tokens`, `llamacpp:kv_cache_usage_ratio` | the engine's own occupancy: the positions its pool holds in every region, busy and held, over the pool, as of the last completed request |

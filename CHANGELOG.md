@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.1
+
+Prompt processing shows up in `/metrics` and `/slots` while it runs.
+
+### Fixed
+
+- `/metrics` counted a request's prompt only when the whole request finished, unless the client sent `return_progress`, so a dashboard showed no prefill while several slots were reading long prompts and then a jump at the end (the prefill half of public #307, reported again after 0.23.0). Every request now reports its prompt as it is read: `llamacpp:prompt_tokens_total` and `llamacpp:prompt_tokens_seconds` move during prefill, and `/slots` shows `n_prompt_tokens_processed` and `n_prompt_tokens_cache` for every busy slot. The totals after a request are unchanged, and a client that did not ask for progress frames still gets none. A Loom program's prompt still counts when its request ends. Replies are unchanged; the engines are 0.23.0's.
+
 ## 0.23.0
 
 Loom programs now run inside the server. Qwen4-35B-A3B prefills long prompts faster and serves eight requests at once by default. Five reported problems are fixed. Flash-Next and Qwen3.8-27B keep their kernels and their replies.

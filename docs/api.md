@@ -72,7 +72,7 @@ The Anthropic Messages API: `system` blocks, `content` blocks, `tools` and
 | `GET /cache` | the prompt cache's full report: `hit_rate` and `token_hit_rate`, and under `pool`: `positions`, `used`, `usage_ratio`, `busy_regions`, `held_regions`, `room_clamped`, `moved`, `dropped`, `waiting_for_room`, `waiting_s`, `relocated`, `cold_resorts`; `stale_s` when the engine is mid-prefill |
 | `GET /metrics` | Prometheus format, llama-server's names plus `halogen:` counters; a scrape never stalls on a busy engine. [The metric table](codex.md#observability) |
 | `GET /props` | llama.cpp's shape: `total_slots`, `default_generation_settings.n_ctx` and `.params.n_predict`, `chat_template`, `modalities.vision`, `build_info` |
-| `GET /slots` | one entry per slot: `id`, `n_ctx`, `is_processing`, and for a busy slot `n_decoded`, `n_remain` and `n_past`; a request that sent `return_progress` also shows `n_prompt_tokens_processed` and `n_prompt_tokens_cache`. A field the server cannot know is left out |
+| `GET /slots` | one entry per slot: `id`, `n_ctx`, `is_processing`, and for a busy slot `n_decoded`, `n_remain` and `n_past`; `n_prompt_tokens_processed` and `n_prompt_tokens_cache` once the engine reports the prompt's progress. A field the server cannot know is left out |
 | `POST /tokenize` | `{content, add_special, parse_special, with_pieces}` to `{tokens}`, as llama.cpp's |
 | `POST /detokenize` | `{tokens}` to `{content}` |
 | `GET /halogen/handles`, `DELETE /halogen/handles/{name}` | list and release session keep-names. [Sessions](sessions.md) |
