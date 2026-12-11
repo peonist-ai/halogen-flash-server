@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.23.0
+
+Loom programs now run inside the server. Qwen4-35B-A3B prefills long prompts faster and serves eight requests at once by default. Five reported problems are fixed. Flash-Next and Qwen3.8-27B keep their kernels and their replies.
+
+### Added
+
+- **Loom programs.** Point `HALOGEN_CHECKPOINT` at a folder that holds a compiled Loom text package (a `model.json`) and the server runs it with the same API, streaming, tool calling, structured output and reasoning controls as the other models. The package brings its own weights, tokenizer, context length and drafting; nothing else needs mounting. A request field the package would ignore is refused by name instead of dropped. Checked on Qwen 2.5, Qwen3, Gemma 3, Gemma 4, gpt-oss, LFM3, HyperCLOVA X, Llama 3.2 and a Qwen4-35B-A3B package: the same replies as Loom's own server, at about the same speed. See the new [Loom programs](docs/loom.md) page.
+- `halogen:schema_enums_degraded_total` on `/metrics`: how many enums larger than 128 members were held to their members' type (see Fixed).
+- `/slots` carries `is_processing` for every slot, and `n_decoded`, `n_remain` and `n_past` for a busy one. `n_prompt_tokens_processed` and `n_prompt_tokens_cache` appear for a request that sent `return_progress`. A field the server cannot know is left out.
+
+### Changed
+
+- Qwen4-35B-A3B prefills long prompts faster, with the same output token for token.
+- Qwen4-35B-A3B serves eight requests at once by default (it was four): eight concurrent requests produce more tokens per second. Set `HALOGEN_KV_SLOTS` to choose another number. The server holds the same memory as before.
+- Qwen4-35B-A3B decodes faster, with one request and with several at once. Replies are unchanged.
+- `/health` `busy` is true whenever a request is in flight (it used to be true only when every slot was taken). `in_flight` still gives the count.
+- Qwen3.8-27B and Flash-Next: no kernel changes. Their replies change only where a thinking budget fires (see Fixed).
+
+### Fixed
+
+- Qwen4-35B-A3B tool calls with a small `max_tokens` (public #312, thanks @slamdunk111): when the model went straight to a tool call, the thinking budget missed that it had already closed its think block, and the reply carried the budget sentence and a second `</think>` in the answer. On the reporter's request, 15 of 18 runs leaked before and 0 of 18 after. The same one-token slip made a thinking budget of B close after B plus one tokens on Flash-Next and the 27B, so a budget there now ends one token earlier, as documented.
+- `/metrics` counters and the "since the last scrape" rates moved only when a request finished, so they read zero during a stream (public #307, thanks @Quat3rnion; #302, thanks @Archmonger). Generated tokens now count as they arrive, and the totals after a request are unchanged. `/slots` now fills in the llama.cpp fields described above, and `busy` reads as described above.
+- A `json_schema` response format with an enum of more than 128 members was refused with a 400, while a strict tool with the same enum was quietly left unenforced (public #292, thanks @xXm-mXx). The request now runs. That one field is held to its members' type, so the model may return a value outside the list, and the rest of the schema is enforced. The log line names each enum that was relaxed and `/metrics` counts them. Enums of 128 members or fewer behave as before.
+- `halogen verify --measure` on a Qwen4-35B-A3B file stopped at the KL step with a tensor shape error, because it ran Flash-Next's tool (public #311, thanks @blueandhack). It now runs the Qwen4 tool and finds the Qwen4 lookup table beside the file. The shape error names the model the engine was built for.
+
 ## 0.22.4
 
 A faster draft head for Qwen4-35B-A3B.

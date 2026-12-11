@@ -1,6 +1,6 @@
 # Configuration
 
-Full list in [`docs/FLAGS.md`](FLAGS.md). The ones that matter:
+Full list in [`docs/FLAGS.md`](FLAGS.md). `HALOGEN_CHECKPOINT` names the checkpoint to serve: a `.hgn` file, or since 0.23.0 a Loom package folder that holds a `model.json` ([Loom programs](loom.md)). The ones that matter:
 
 | variable | default | what it does |
 |---|---|---|
@@ -9,7 +9,9 @@ Full list in [`docs/FLAGS.md`](FLAGS.md). The ones that matter:
 | `HALOGEN_BIND` | `127.0.0.1` | Engine bind address. Loopback when engine and API share a container; `0.0.0.0` only for the split topology, where it stays unpublished. |
 | `HALOGEN_CTX` | `262144` | The most one request may use, the model's full native context. It bounds a **request**, not an allocation. |
 | `HALOGEN_KV_POOL_POSITIONS` | `2 x HALOGEN_CTX` | **The memory knob.** Positions resident across all conversations, about 29.5 KiB each. [See below](#context-and-memory-one-kv-pool-several-conversations). |
-| `HALOGEN_KV_SLOTS` | `4` | Conversations generating at once. A slot costs about 115 MB of its own state (about half that since 0.20.5); **it is not the memory knob**; the pool is. |
+| `HALOGEN_KV_SLOTS` | `4`, `8` on Qwen4-35B-A3B | Conversations generating at once. A slot costs about 115 MB of its own state (about half that since 0.20.5); **it is not the memory knob**; the pool is. |
+| `HALOGEN_LOOM_PRESET` | unset (the package card's default) | Which preset of a Loom package to run, for example `chat`. Only read when `HALOGEN_CHECKPOINT` is a Loom package folder. See [Loom programs](loom.md). |
+| `HALOGEN_LOOM_SAMPLER` | `1` | On a Loom package: `1` applies halogen's sampler overlay where the package takes it (structured output, strict tools, penalties, `min_p`, `logit_bias`); `0` serves the package as shipped and refuses those controls by name. |
 | `HALOGEN_PROMPT_CACHE` | `2` | Session prefix reuse. On by default. `1` for byte-identical repeat answers, `0` for off. [See below](#choosing-a-cache-mode). |
 | `HALOGEN_MATMUL_TUNING_FILE` | **baked into the image** | A tuned GEMM plan, on by default, at no measured quality cost. The published prefill numbers include it. |
 | `HALOGEN_CK_OVERLAY` | unset | Only for the older `w4b` checkpoint: which precision sidecar to read. The default checkpoint carries its own precision and takes none. [See above](precision.md#precision-what-you-get-and-how-to-trade-it). |
@@ -559,7 +561,7 @@ podman run --rm --name halogen -p 8731:8731 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
   -v ~/halogen-records:/records -e HALOGEN_RECORD_DIR=/records \
-  ghcr.io/peonist-ai/halogen-flash-server:0.22.4
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.0
 ```
 
 The startup log then says `request records ON in /records`, with the text

@@ -1,0 +1,91 @@
+# Loom programs
+
+
+halogen-flash-server can serve a compiled Loom text program. The server's own front end (the API, streaming, tool
+calling, reasoning controls, structured output, images) sits in front of Loom's runtime, which runs the program on the
+GPU. The program brings its own weights, context length, drafting and prefix cache.
+
+## What runs
+
+Any Loom text package built for the Loom version in the image (0.3.0, package ABI 1 or 2). Speech, image generation and
+embedding packages are not served.
+
+We checked these packages against Loom's own server: Qwen 2.5 1.5B, Qwen3 4B, Gemma 3 1B, Gemma 4 E4B, gpt-oss 20B, LFM3
+1.7B, HyperCLOVA X SEED 1.5B, Llama 3.2 3B, and a Qwen4-35B-A3B package with drafting. Each gave the same replies,
+streamed or not, tool calls included, at about the same speed.
+
+Flash-Next, Qwen3.8-27B and Qwen4-35B-A3B checkpoints (`.hgn` files) still run on halogen's own engines, unchanged.
+
+## Serving a package folder
+
+Mount the package folder and name it as the checkpoint. The folder holds `model.json` and the files it names.
+
+```
+podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
+  --security-opt seccomp=unconfined -p 8731:8731 \
+  -v /path/to/package:/models/package:ro \
+  -e HALOGEN_CHECKPOINT=/models/package \
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.0
+```
+
+The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
+needed: the package's own `tokenizer.json` is used when `/tokenizer` holds none.
+
+When `HALOGEN_CHECKPOINT` is a directory that holds a `model.json`, the start script runs the Loom engine and
+prints `serving the Loom program ... (flash_serve-loom)`. Nothing is downloaded, converted or measured. Every other
+checkpoint takes the usual paths. The served model id is the package's own `model.id`. Set `HALOGEN_MODEL_ID` to
+answer as something else. A package with no usable id and no `HALOGEN_MODEL_ID` stops the start with a message.
+
+`HALOGEN_KV_SLOTS` sets the number of rows the program serves at once and `HALOGEN_CTX` its context length. Leave them
+unset to use the package's preset (the image's own defaults for its native engines, 4 and 262,144, are not passed to a
+Loom program). `HALOGEN_LOOM_PRESET` names one of the package's presets; unset takes the card's default. The Loom program is compiled when the server starts, so the first start takes
+longer than a halogen checkpoint's: 5 to 10 seconds for the packages above, about 25 seconds for Qwen4-35B-A3B.
+
+`HALOGEN_LOOM_MODE` picks how the conversation is handled. Unset is right for most packages. `native` sends it
+through the package's own chat path (the package renders the prompt, thinks and calls tools). `token` keeps halogen's
+own template and tokenizer. Unset means `native` for generated packages and `token` for a package without a generator
+config.
+
+## What works on a Loom program
+
+- Chat completions, Responses and Messages, streaming and non-streaming, stop strings, `max_tokens`, usage, and
+  cancellation.
+- Reasoning and the program's own effort levels. `/v1/models` lists them with the package's limits.
+- Tool calling in the package's own call format. Strict tools (the call held to the tool's schema) work on every
+  package with tool calls except the pythonic format, which is refused by name.
+- `response_format` with a JSON schema, on packages that can take a sampler overlay (most generated ones).
+- `presence_penalty`, `frequency_penalty`, `logit_bias`, `min_p` and JSON schema output through halogen's sampler overlay,
+  which the engine builds at load for every generated package whose sampler matches (on by default; a request with
+  none of these controls gets the package's own reply; `HALOGEN_LOOM_SAMPLER=0` serves the package as shipped and refuses
+  them by name). All eight generated packages above take it.
+- Images, as base64 data URLs, on programs with a vision component.
+- Keeping a reply and continuing from it with `X-Halogen-Keep` and `X-Halogen-From`. A history that was edited is served
+  as a plain request.
+
+## What is refused, by name
+
+A field the package would drop silently is refused with a 400 that names the field. Examples.
+
+- `tools` on a package whose chat format has no tool calls (Gemma 3, HyperCLOVA X, Qwen2.5-VL). Loom's own server
+  drops the tools and answers in text, which can invent a result, so we refuse. `tool_choice: "none"` with
+  `tools` serves a plain reply.
+- A reasoning effort level the package does not have.
+- `developer` messages on packages whose chat format does not take them.
+- `min_p`, penalties and `logit_bias` on a package that does not declare a sampler overlay.
+- `PARK` and `RESUME` of a kept conversation (Loom has no equivalent).
+- `logprobs` and `top_logprobs`: the image starts the Loom engine without the program's logits export, which slows
+  every request while it is on.
+- Images that are not base64 data URLs.
+
+## Known limits
+
+- A Loom program is as exact and as fast as its author made it. Replies are not guaranteed identical when a request
+  runs beside others, which is also true of Loom's own server.
+- Drafting, scheduling, the prefix cache and the context length are the package's. The halogen draft heads, the
+  prompt-lookup view and the snapshot cache do not apply.
+- The prefix cache does not survive a restart.
+- `/health` on a Loom program: `kv_cache` reads `loom` and `kv_pool_positions` 0 (the cache is the package's), and
+  `version.match` is false (the engine is Loom's runtime, versioned on its own).
+- halogen's toolkit (`halogen verify`, `quant`, `profile`, the HGN formats) and its LoRA adapters do not apply to a Loom
+  program.
+- The image carries a fixed Loom runtime. A package built for a newer Loom may not open until the image is updated.

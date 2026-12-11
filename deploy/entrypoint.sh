@@ -185,7 +185,9 @@ ctx_info() {
 ctx_info
 export HALOGEN_NATIVE_CTX="$CTX_NATIVE"
 
-ENG_SLOTS="${HALOGEN_KV_SLOTS:-4}"
+ENG_SLOTS_DEF=4
+[ "${ENGINE_GEOM:-}" = qwen4a3 ] && ENG_SLOTS_DEF=8
+ENG_SLOTS="${HALOGEN_KV_SLOTS:-$ENG_SLOTS_DEF}"
 
 ENG_CTX_DEF=262144
 [ "$CTX_SERVED" -lt "$ENG_CTX_DEF" ] && ENG_CTX_DEF="$CTX_SERVED"
@@ -198,14 +200,44 @@ if [ -z "$ENG_POOL" ]; then
   [ "$ENG_POOL" -lt "$ENG_CTX" ] && ENG_POOL="$ENG_CTX"
 fi
 
+kv_rates() {
+  if [ "${ENGINE_GEOM:-flash_next}" = dense27 ]; then
+    KV_PP=74816; KV_ROWS=69632; SLOT_B=160781653
+    if [ "${HALOGEN_KV8:-}" = 1 ]; then KV_PP=41360; KV_ROWS=36176; fi
+  elif [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
+
+    KV_PP=25280; KV_ROWS=22528; SLOT_B=67108864
+    if [ "${HALOGEN_KV8:-}" = 1 ]; then KV_PP=14456; KV_ROWS=11704; fi
+  else
+    KV_PP=29500; KV_ROWS=26624; SLOT_B=120586240
+    if [ "${HALOGEN_KV8:-}" = 1 ]; then KV_PP=16712; KV_ROWS=13832; fi
+  fi
+}
+
 BIG_CTX=262144
 BIG_WHY="$BIG_CTX positions"
 [ "$CTX_NATIVE" = "$BIG_CTX" ] && BIG_WHY="the native $BIG_CTX"
+
+arena_fits_q4() {
+  local KV_PP KV_ROWS SLOT_B f total=""; kv_rates
+  for f in "${_hg_sys:-/sys}"/class/drm/card*/device/mem_info_gtt_total; do
+    [ -r "$f" ] && total=$(cat "$f" 2>/dev/null) && [ -n "$total" ] && break
+  done
+  if ! [ "$total" -gt 0 ] 2>/dev/null; then [ "$ENG_POOL" -le 1048576 ]; return; fi
+  awk -v s="$ENG_SLOTS" -v c="$ENG_CTX" -v p="$ENG_POOL" -v pool="${HALOGEN_KV_POOL:-1}" -v pp="$KV_PP" -v rr="$KV_ROWS" \
+      -v sb="$SLOT_B" -v t="$total" 'BEGIN{ g = 1073741824; kv = (pool == "0" ? s * c * rr : p * pp + s * sb) / g
+      exit !(kv + 3.1 + 8.8 + 0.115 * s + 1.5 <= t / g) }'
+}
 ENG_MAX_TOK="${HALOGEN_MAX_TOK:-32768}"
 if [ "$ENG_CTX" -gt "$BIG_CTX" ]; then
   if [ "$ENG_MAX_TOK" -gt 16384 ]; then
-    echo "halogen: context $ENG_CTX is past $BIG_WHY: HALOGEN_MAX_TOK $ENG_MAX_TOK is capped at 16384 here (a larger prefill arena leaves a 1M KV cache no room to stay resident)." >&2
-    ENG_MAX_TOK=16384
+    if [ "${ENGINE_GEOM:-flash_next}" != qwen4a3 ]; then
+      echo "halogen: context $ENG_CTX is past $BIG_WHY: HALOGEN_MAX_TOK $ENG_MAX_TOK is capped at 16384 here (a larger prefill arena leaves a 1M KV cache no room to stay resident)." >&2
+      ENG_MAX_TOK=16384
+    elif ! arena_fits_q4; then
+      echo "halogen: a ${ENG_POOL}-position KV pool and the HALOGEN_MAX_TOK $ENG_MAX_TOK prefill arena do not both fit this machine's GPU memory limit: HALOGEN_MAX_TOK is capped at 16384 here, so the pool you asked for stays (a smaller HALOGEN_KV_POOL_POSITIONS, or HALOGEN_KV8=1, keeps the larger arena)." >&2
+      ENG_MAX_TOK=16384
+    fi
   fi
   if [ "${HALOGEN_PROMPT_CACHE:-2}" != "0" ] && [ "${HALOGEN_CACHE_INPLACE:-1}" = "0" ] && [ -z "${HALOGEN_CACHE_FILE:-}" ]; then
 
@@ -241,19 +273,6 @@ if [ "$CTX_YARN_CFG" = 0 ] && [ -n "$ROPE_YARN" ] && [ "$ENG_CTX" -le "$CTX_SERV
   echo "halogen: WARNING: HALOGEN_ROPE_YARN=$ROPE_YARN with HALOGEN_CTX=$ENG_CTX at or"        "under the native $CTX_SERVED. Static YaRN rescales every position; the model"        "card advises it only when the context needs it." >&2
 fi
 
-kv_rates() {
-  if [ "${ENGINE_GEOM:-flash_next}" = dense27 ]; then
-    KV_PP=74816; KV_ROWS=69632; SLOT_B=160781653
-    if [ "${HALOGEN_KV8:-}" = 1 ]; then KV_PP=41360; KV_ROWS=36176; fi
-  elif [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
-
-    KV_PP=25280; KV_ROWS=22528; SLOT_B=67108864
-    if [ "${HALOGEN_KV8:-}" = 1 ]; then KV_PP=14456; KV_ROWS=11704; fi
-  else
-    KV_PP=29500; KV_ROWS=26624; SLOT_B=120586240
-    if [ "${HALOGEN_KV8:-}" = 1 ]; then KV_PP=16712; KV_ROWS=13832; fi
-  fi
-}
 kv_budget_note() {
 
   local KV_PP KV_ROWS SLOT_B; kv_rates
@@ -506,6 +525,8 @@ download_plan() {
       if [ -n "$listing" ]; then printf '%s\n' "$listing" | awk -v t="$NGRAM_TABLE_NAME" '$1 == t {print $1}'
       else echo "$NGRAM_TABLE_NAME"; fi
     fi
+    if [ -n "$listing" ]; then printf '%s\n' "$listing" | awk -v v="$(vision_name)" '$1 == v {print $1}'
+    else vision_name; fi
     return 0
   fi
   if [ -n "$listing" ]; then
@@ -707,8 +728,9 @@ DRAFTER_BYTES=1488500000
 DRAFTER_PREV="qwen38-flash-next-drafter-r2.hgn"
 DRAFTER_REPO="peonist-ai/halogen-qwen3.8-flash-next"
 
-Q4_DRAFTER_NAME="qwen4-35b-a3b-drafter-v1.hgn"
-Q4_DRAFTER_BYTES=55716032
+Q4_DRAFTER_NAME="qwen4-35b-a3b-drafter-v2.hgn"
+Q4_DRAFTER_BYTES=510166272
+Q4_DRAFTER_PREV="qwen4-35b-a3b-drafter-v1.hgn"
 Q4_DRAFTER_REPO="peonist-ai/halogen-qwen4-35b-a3b-ht4"
 check_ngram_table() {
   [ "${ENGINE_GEOM:-flash_next}" = dense27 ] && return 0
@@ -827,6 +849,19 @@ conc_mode_note() {
   return 0
 }
 
+model_sampling_defaults() {
+  if [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
+    local set=""
+    [ -n "${HALOGEN_TEMPERATURE:-}" ] || { export HALOGEN_TEMPERATURE=1.0; set=1; }
+    [ -n "${HALOGEN_TOP_P:-}" ] || export HALOGEN_TOP_P=0.95
+    [ -n "${HALOGEN_TOP_K:-}" ] || export HALOGEN_TOP_K=20
+    [ -n "$set" ] && echo "halogen: Qwen4-35B-A3B samples with its card's settings when a request sends none (temperature 1.0, top_p 0.95, top_k 20); a request that sends temperature 0 decodes greedy; HALOGEN_TEMPERATURE=0 restores greedy as the default."
+  elif [ -n "${HALOGEN_THINK_PRESENCE_PENALTY:-}" ]; then
+    echo "halogen: HALOGEN_THINK_PRESENCE_PENALTY applies to Qwen4-35B-A3B only for now; it is not applied to this model." >&2
+    unset HALOGEN_THINK_PRESENCE_PENALTY
+  fi
+  return 0
+}
 conc_mode_defaults() {
 
   local cur=1
@@ -847,7 +882,13 @@ conc_mode_defaults() {
 
   if [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
     export HALOGEN_WIDE_PASS="${HALOGEN_WIDE_PASS:-1307967}" HALOGEN_HT_WIDE_TILE="${HALOGEN_HT_WIDE_TILE:-2}" \
-           HALOGEN_HT_DN889="${HALOGEN_HT_DN889:-1}"
+           HALOGEN_HT_DN889="${HALOGEN_HT_DN889:-3}"
+
+    export HALOGEN_WIDE_DRAFT="${HALOGEN_WIDE_DRAFT:-63}"
+
+    export HALOGEN_HC_SN_DEC="${HALOGEN_HC_SN_DEC:-2}"
+
+    export HALOGEN_WP_TM4_ROWS="${HALOGEN_WP_TM4_ROWS:-17}" HALOGEN_HT_W917="${HALOGEN_HT_W917:-15}"
   fi
 
   case "${ENGINE_GEOM:-flash_next}" in flash_next|qwen4a3) export HALOGEN_PLD_SAMPLED="${HALOGEN_PLD_SAMPLED:-1}" ;; esac
@@ -966,7 +1007,52 @@ delta_setup() {
        exit 1 ;;
   esac
 }
+
+loom_package() { [ -d "${HALOGEN_CHECKPOINT:-}" ] && [ -f "$HALOGEN_CHECKPOINT/model.json" ]; }
+engine_bin() {
+  if loom_package; then echo "${_hg_flash_serve:-/usr/local/bin/flash_serve-loom}"; else echo "${_hg_flash_serve:-$ENGINE_BIN}"; fi
+}
+engine_argv() {
+  if loom_package; then
+
+    ENGINE_ARGV=("--package=$HALOGEN_CHECKPOINT/model.json")
+
+    [ -n "${HALOGEN_KV_SLOTS:-}" ] && [ "$HALOGEN_KV_SLOTS" != 4 ] && ENGINE_ARGV+=("--rows=$HALOGEN_KV_SLOTS")
+    [ -n "${HALOGEN_CTX:-}" ] && [ "$HALOGEN_CTX" != 262144 ] && ENGINE_ARGV+=("--ctx=$HALOGEN_CTX")
+    [ -n "${HALOGEN_LOOM_PRESET:-}" ] && ENGINE_ARGV+=("--preset=$HALOGEN_LOOM_PRESET")
+
+    local mt; mt=$(awk '/^MemTotal:/ {printf "%.0f", $2 * 1024 * 0.85}' /proc/meminfo 2>/dev/null)
+    case "$mt" in ''|*[!0-9]*) mt=110000000000 ;; esac
+    [ "$mt" -gt 110000000000 ] && mt=110000000000
+    ENGINE_ARGV+=("--device=amdgpu://?completion_spin_ns=4294967295" --pool_backing=elastic "--memory_bytes=$mt"
+                  "--sampler=${HALOGEN_LOOM_SAMPLER:-1}")
+    ENGINE_ARGV+=("--host=$1" "--port=$ENG_PORT")
+  else
+    ENGINE_ARGV=(--ck "$HALOGEN_CHECKPOINT" --port "$ENG_PORT" --bind "$1"
+      --slots "$ENG_SLOTS" --ctx "$ENG_CTX" --max-tok "$ENG_MAX_TOK" --kv-pool "$ENG_POOL")
+  fi
+}
+loom_need() {
+  host_preflight || {
+    echo "halogen: this container cannot run the server as started; nothing was downloaded or loaded." >&2
+    exit 1; }
+  echo "halogen: serving the Loom program $HALOGEN_CHECKPOINT/model.json (flash_serve-loom); the package brings its own weights, context and drafting"
+
+  if [ -z "${HALOGEN_MODEL_ID:-}" ]; then
+    _hg_lid=$("${_hg_python:-python3}" -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["model"]["id"])' \
+      "$HALOGEN_CHECKPOINT/model.json" 2>/dev/null) || _hg_lid=
+    case "$_hg_lid" in
+      ''|*[!A-Za-z0-9._:/@+-]*)
+        echo "halogen: $HALOGEN_CHECKPOINT/model.json names no usable model.id; set HALOGEN_MODEL_ID to the id this server should answer as" >&2
+        exit 1 ;;
+    esac
+    export HALOGEN_MODEL_ID="$_hg_lid"
+  fi
+  echo "halogen: served model id $HALOGEN_MODEL_ID"
+}
+
 need_ckpt() {
+  if loom_package; then loom_need; return 0; fi
   host_preflight || {
     echo "halogen: this container cannot run the server as started; nothing was downloaded or loaded." >&2
     exit 1; }
@@ -992,6 +1078,7 @@ need_ckpt() {
   check_ngram_table
   check_vision
   conc_mode_note
+  model_sampling_defaults
   adapters_setup
   dense_stack_defaults
   kv_budget_note
@@ -1068,12 +1155,7 @@ vision_name() {
 }
 check_vision() {
   local side="$(dirname "$HALOGEN_CHECKPOINT")/$(vision_name)"
-  if [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
 
-    case "${HALOGEN_VISION_TOWER:-}" in ""|0|no|false|off) unset HALOGEN_VISION_TOWER; return 0 ;; esac
-    echo "halogen: HALOGEN_VISION_TOWER=${HALOGEN_VISION_TOWER}: Qwen4-35B-A3B is served text-only in this build (its vision tower is not converted yet). Unset it." >&2
-    exit 1
-  fi
   case "${HALOGEN_VISION_TOWER:-}" in
     "")
       if [ -f "$side" ]; then
@@ -1143,7 +1225,7 @@ drafter_head() {
   local dir f name why ck id tools fit
   ck="$(basename "${DELTA_BASE:-$HALOGEN_CHECKPOINT}")"; id="$(hgn_model_id "${DELTA_BASE:-$HALOGEN_CHECKPOINT}")"
 
-  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] && { DRAFTER_NAME="$Q4_DRAFTER_NAME"; DRAFTER_BYTES="$Q4_DRAFTER_BYTES"; DRAFTER_PREV="-"; DRAFTER_REPO="$Q4_DRAFTER_REPO"; }
+  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] && { DRAFTER_NAME="$Q4_DRAFTER_NAME"; DRAFTER_BYTES="$Q4_DRAFTER_BYTES"; DRAFTER_PREV="$Q4_DRAFTER_PREV"; DRAFTER_REPO="$Q4_DRAFTER_REPO"; }
   case "$id" in
     qwen3.8-flash-next) return 0 ;;
     qwen4-35b-a3b*) ;;
@@ -1232,6 +1314,11 @@ check_sidecar() {
 
 need_tokenizer() {
 
+  if [ ! -f "$HALOGEN_TOKENIZER/tokenizer.json" ] && [ "$HALOGEN_TOKENIZER" = /tokenizer ] && loom_package &&
+     [ -f "$HALOGEN_CHECKPOINT/tokenizer.json" ]; then
+    HALOGEN_TOKENIZER="$HALOGEN_CHECKPOINT"
+    echo "halogen: no /tokenizer mount, using the Loom program's own tokenizer in $HALOGEN_TOKENIZER"
+  fi
   if [ ! -f "$HALOGEN_TOKENIZER/tokenizer.json" ] &&
      [ "$HALOGEN_TOKENIZER" = /tokenizer ] &&
      [ -f "$(dirname "$HALOGEN_CHECKPOINT")/tokenizer/tokenizer.json" ]; then
@@ -1523,7 +1610,7 @@ memlock_note() {
 
 FE_ONLY_FLAGS="HALOGEN_API_KEY HALOGEN_API_KEY_FILE HALOGEN_CLIENT_MARKERS HALOGEN_ENABLE_THINKING HALOGEN_ENGINE_PING_S HALOGEN_ENGINE_PROBE_S \
 HALOGEN_FREQUENCY_PENALTY HALOGEN_KEEPALIVE_TIMEOUT HALOGEN_MAX_THINKING_TOKENS \
-HALOGEN_MAX_TOKENS_DEFAULT HALOGEN_MIN_P HALOGEN_MODEL_ID HALOGEN_NEXT_TOKEN_S HALOGEN_PRESENCE_PENALTY \
+HALOGEN_MAX_TOKENS_DEFAULT HALOGEN_MIN_P HALOGEN_MODEL_ID HALOGEN_NEXT_TOKEN_S HALOGEN_PRESENCE_PENALTY HALOGEN_THINK_PRESENCE_PENALTY \
 HALOGEN_REASONING_EFFORT HALOGEN_RECORD_DAYS HALOGEN_RECORD_DIR HALOGEN_RECORD_GIB \
 HALOGEN_RECORD_IDS HALOGEN_RECORD_TEXT HALOGEN_REPETITION_PENALTY HALOGEN_RETRY_GRACE_S HALOGEN_SSE_KEEPALIVE_S \
 HALOGEN_TEMPERATURE HALOGEN_TEMPLATE_CHECK HALOGEN_TEMPLATE_UNCHECKED HALOGEN_THINKING_ANSWER_ROOM \
@@ -1542,9 +1629,8 @@ start_engine() {
   need_ckpt
   memlock_note
 
-  env "${ENGINE_ENV_U[@]}" "${_hg_flash_serve:-$ENGINE_BIN}" \
-    --ck "$HALOGEN_CHECKPOINT" --port "$ENG_PORT" --bind "$BIND" \
-    --slots "$ENG_SLOTS" --ctx "$ENG_CTX" --max-tok "$ENG_MAX_TOK" --kv-pool "$ENG_POOL" &
+  engine_argv "$BIND"
+  env "${ENGINE_ENV_U[@]}" "$(engine_bin)" "${ENGINE_ARGV[@]}" &
   ENGINE_PID=$!
   HG_STOP=0
   trap 'HG_STOP=1; kill -TERM "$ENGINE_PID" 2>/dev/null || true' TERM INT
@@ -2370,9 +2456,8 @@ all)
 
   NPU_PID=""; NPU_API_ARGS=()
   [ -n "${HALOGEN_NPU_MODELS:-}" ] && start_npu_engine 1
-  env "${ENGINE_ENV_U[@]}" "${_hg_flash_serve:-$ENGINE_BIN}" --ck "$HALOGEN_CHECKPOINT" \
-      --port "$ENG_PORT" --bind 127.0.0.1 \
-      --slots "$ENG_SLOTS" --ctx "$ENG_CTX" --max-tok "$ENG_MAX_TOK" --kv-pool "$ENG_POOL" &
+  engine_argv 127.0.0.1
+  env "${ENGINE_ENV_U[@]}" "$(engine_bin)" "${ENGINE_ARGV[@]}" &
   ENGINE_PID=$!
   HG_STOP=0
   trap all_stop_trap TERM INT
@@ -2419,9 +2504,8 @@ bench|sweep)
   BENCH_LOG=/tmp/halogen-api.log
   : > "$BENCH_LOG"
 
-  env "${ENGINE_ENV_U[@]}" "${_hg_flash_serve:-$ENGINE_BIN}" --ck "$HALOGEN_CHECKPOINT" \
-      --port "$ENG_PORT" --bind 127.0.0.1 \
-      --slots "$ENG_SLOTS" --ctx "$ENG_CTX" --max-tok "$ENG_MAX_TOK" --kv-pool "$ENG_POOL" \
+  engine_argv 127.0.0.1
+  env "${ENGINE_ENV_U[@]}" "$(engine_bin)" "${ENGINE_ARGV[@]}" \
       > /tmp/halogen-engine.log 2>&1 &
   ENGINE_PID=$!
   trap 'kill -TERM "$ENGINE_PID" 2>/dev/null || true' TERM INT EXIT
