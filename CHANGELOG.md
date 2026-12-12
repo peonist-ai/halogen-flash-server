@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.23.2
+
+Qwen4-35B-A3B serves many sessions at once faster. Flash-Next, Qwen3.8-27B, Loom programs, the tools and the front end are the same files as in 0.23.1.
+
+### Changed
+
+- Qwen4-35B-A3B drafts for up to 64 requests at once. It used to draft for at most 8: with more requests than that in flight, every request ran without drafting. With 16 requests at once it produces about 18% more tokens per second greedy and 15% more sampled; with 24 or 32, 4 to 10% more. With 4 or 8 nothing changes. To serve that many sessions at once, set `HALOGEN_KV_SLOTS` to at least that number (for example 16 or 32). The sessions share one KV pool, as before.
+- Qwen4-35B-A3B decodes faster with the same replies: about 1.5 to 1.9% with one request, and with eight requests about 5% greedy and 8 to 11% sampled.
+- Greedy replies are identical to 0.23.1's at every number of requests. Sampled replies follow the same distribution, but a seeded sampled reply can differ from 0.23.1's when other requests run beside it.
+- The start line gives Qwen4-35B-A3B's new limit: "up to 64 requests at a time are served with drafting".
+
 ## 0.23.1
 
 Prompt processing shows up in `/metrics` and `/slots` while it runs.

@@ -1,7 +1,11 @@
 {
-  "version": "0.23.1",
-  "release_date": "2026-12-11",
+  "version": "0.23.2",
+  "release_date": "2026-12-12",
   "patch_notes": [
+    {
+      "version": "0.23.2",
+      "text": "Qwen4-35B-A3B drafts for up to 64 sessions at once: about 18% more tokens per second at 16 sessions greedy (15% sampled), 4 to 10% more at 24 or 32, and slightly faster decoding at 1 and 8 sessions, with greedy replies unchanged. Set HALOGEN_KV_SLOTS to at least the number of sessions you serve at once (for example 16 or 32). Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
+    },
     {
       "version": "0.23.1",
       "text": "Prompt processing shows up in /metrics and /slots while it runs, for every request: prompt_tokens_total and prompt_tokens_seconds move during prefill instead of jumping when the request ends. Totals after a request and replies are unchanged."
@@ -9,10 +13,6 @@
     {
       "version": "0.23.0",
       "text": "Loom programs run inside the server: point HALOGEN_CHECKPOINT at a Loom package folder and it is served with the same API, tool calling, structured output and reasoning controls. Qwen4-35B-A3B prefills long prompts faster and serves eight requests at once by default; replies are unchanged. Fixed: tool calls with a small max_tokens leaking the thinking budget, live /metrics counters and /slots fields, large JSON-schema enums, and halogen verify --measure on Qwen4 files."
-    },
-    {
-      "version": "0.22.4",
-      "text": "Qwen4-35B-A3B drafts with a new draft head, qwen4-35b-a3b-drafter-v2.hgn (510 MB): Qwen's 2026-12-07 head trained further on this server's outputs. Decode about 4% faster at 1 and 2 sessions greedy, 3 to 5% sampled; replies unchanged. A models folder with only the v1 head keeps using it."
     }
   ],
   "figures": {

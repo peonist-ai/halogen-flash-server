@@ -6,6 +6,42 @@ checkpoint a machine, with the conditions each table names. Decode depends
 on how predictable the text is: quote the row for the kind of text you
 run, never one number for all of them.
 
+## 0.23.2, Qwen4-35B-A3B with many sessions at once
+
+Qwen4-35B-A3B on two machines of the kind above, each its own A/B: 32 slots (`HALOGEN_KV_SLOTS=32`), a 32,768-token
+context, the prompt cache off, the 0.22.4 request set (chat, code, tool-calling and agent requests), 256 tokens a
+reply, decode tokens per second per session (prefill excluded). Greedy is temperature 0; sampled is temperature 1.0,
+top_k 20, top_p 0.95. Each cell is the change from paired runs of fresh servers in alternating order (6 or 8 pairs for
+the first step, 4 for the second), with its 95% interval where it is quoted. "No change" means the interval holds zero;
+"no verdict" means the control's own runs moved too much to read.
+
+**Step 1: faster decoding** (0.23.1 against 0.23.2, both drafting for at most 8 sessions):
+
+| sessions at once | machine A greedy | machine A sampled | machine B greedy | machine B sampled |
+|---|---|---|---|---|
+| 1 | +1.9% | +1.9% | +1.5% [+1.4, +1.6] | +1.5% |
+| 4 | no change | no change | no change | no verdict |
+| 8 | +4.6% | +10.7% | +5.5% [+3.5, +7.4] | +8.4% [+6.0, +10.9] |
+| 16 | +3.0% | +4.7% | no change | +4.5% |
+| 32 | no change | +1.4% | no change | +2.3% |
+
+**Step 2: drafting past 8 sessions** (on top of step 1):
+
+| sessions at once | machine A greedy | machine A sampled | machine B greedy | machine B sampled |
+|---|---|---|---|---|
+| 4 | no change | no change | no change | no change |
+| 8 | no change | no change | no change | no change |
+| 16 | +17.7% [+15.7, +19.6] | +15.2% | +19.3% [+16.5, +22.0] | +15.3% |
+| 24 | +7.5% | +4.9% | +8.6% | +4.6% |
+| 32 | +10.3% | +4.3% | +9.5% | +5.7% |
+
+No cell lost speed. On machine B, 0.23.2 decodes about 123 / 119 tokens per second with one session, about 33 per
+session (about 269 / 265 in total) with eight and about 19 per session (about 305 / 298 in total) with sixteen (greedy /
+sampled). Greedy replies were identical across every run of both versions
+at every width. These steps were measured with the 0.23.2 engine before it was packaged; the published image
+matched that engine within 0.1% with one session and within 1% at sixteen greedy (one machine, alternating runs),
+with every greedy reply identical. Serving 16 or 32 sessions at once needs `HALOGEN_KV_SLOTS` set to at least that number.
+
 ## 0.22.4, Qwen4-35B-A3B's draft head v2
 
 Qwen4-35B-A3B with `qwen4-35b-a3b-drafter-v2.hgn` against the same image serving `qwen4-35b-a3b-drafter-v1.hgn`,
@@ -618,8 +654,8 @@ produced byte-identical output on every case**, on both checkpoints.
 Reproduce the numbers with the benchmarks baked into the image:
 
 ```bash
-podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.23.1 bench serial,mtp 256 low 3
-podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.23.1 sweep -p 8192,32768 -n 128
+podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.23.2 bench serial,mtp 256 low 3
+podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.23.2 sweep -p 8192,32768 -n 128
 ```
 
 Run the sweep with the prompt cache off, as above. It repeats one prompt per

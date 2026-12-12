@@ -69,7 +69,7 @@ on the published image with `HALOGEN_KV_SLOTS=64` for the 64 streams (see
 [Measured](docs/performance.md#0220-qwen4-35b-a3b-new-flash-next-qwen38-27b)).
 [The Qwen4-35B-A3B page](docs/qwen4-35b-a3b.md) has the files and the setup.
 
-0.23.1: `/metrics` and `/slots` count prompt processing while it runs, for every request ([CHANGELOG](CHANGELOG.md)). Since 0.23.0: Loom programs run inside the server ([Loom programs](docs/loom.md)); Qwen4-35B-A3B prefills long prompts faster and serves eight sessions at once by default; five reported problems are fixed ([CHANGELOG](CHANGELOG.md)). Since 0.22.4: Qwen4-35B-A3B drafts with a new, faster draft head (`qwen4-35b-a3b-drafter-v2.hgn`; decode about 4% faster
+0.23.2: Qwen4-35B-A3B drafts for up to 64 sessions at once (about 18% more tokens per second at 16 sessions, greedy) and decodes faster with the same replies; set `HALOGEN_KV_SLOTS` (for example to 16 or 32) to serve that many sessions ([Measured](docs/performance.md#0232-qwen4-35b-a3b-with-many-sessions-at-once)). Since 0.23.1: `/metrics` and `/slots` count prompt processing while it runs, for every request ([CHANGELOG](CHANGELOG.md)). Since 0.23.0: Loom programs run inside the server ([Loom programs](docs/loom.md)); Qwen4-35B-A3B prefills long prompts faster and serves eight sessions at once by default; five reported problems are fixed ([CHANGELOG](CHANGELOG.md)). Since 0.22.4: Qwen4-35B-A3B drafts with a new, faster draft head (`qwen4-35b-a3b-drafter-v2.hgn`; decode about 4% faster
 at 1 session, [CHANGELOG](CHANGELOG.md)). Since 0.22.3 Qwen4-35B-A3B samples with Qwen's own settings when a client
 sends none. Since 0.22.2 Qwen4-35B-A3B reads images: put `qwen4-35b-a3b-vision.hgn` beside the
 checkpoint and add `-e HALOGEN_VISION_TOWER=1` ([Images](docs/images.md)). Since 0.22.1 `halogen quant` turns
@@ -121,7 +121,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.1
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.2
 ```
 
 The weights come from

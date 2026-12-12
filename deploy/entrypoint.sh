@@ -843,7 +843,16 @@ conc_mode_note() {
     conc_mode_file_refuse "$HALOGEN_CHECKPOINT"
   fi
   local slots="this start has ${ENG_SLOTS} slots (HALOGEN_KV_SLOTS: how many requests are served at once)"
-  echo "halogen: concurrency mode ON ($([ "${CONC_AUTO:-0}" = 1 ] && echo "the default; HALOGEN_CONC_MODE=0 turns it off" || echo "HALOGEN_CONC_MODE=1")): up to 8 requests at a time are served with drafting, 9 to 16 together without it; ${slots}." \
+  local bounds="up to 8 requests at a time are served with drafting, 9 to 16 together without it"
+
+  if [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
+    local wd="${HALOGEN_WD_SERVE:-64}"
+    case "$wd" in ""|*[!0-9]*) wd=8 ;; esac
+    wd=$((10#$wd)); [ "$wd" -lt 8 ] && wd=8; [ "$wd" -gt 64 ] && wd=64
+    if [ "$wd" -gt 8 ]; then bounds="up to $wd requests at a time are served with drafting"
+    else bounds="up to 8 requests at a time are served with drafting, more together without it"; fi
+  fi
+  echo "halogen: concurrency mode ON ($([ "${CONC_AUTO:-0}" = 1 ] && echo "the default; HALOGEN_CONC_MODE=0 turns it off" || echo "HALOGEN_CONC_MODE=1")): ${bounds}; ${slots}." \
        "A reply can differ from the reply of a start with HALOGEN_CONC_MODE=0."
   conc_mode_defaults
   return 0
@@ -888,7 +897,12 @@ conc_mode_defaults() {
 
     export HALOGEN_HC_SN_DEC="${HALOGEN_HC_SN_DEC:-2}"
 
-    export HALOGEN_WP_TM4_ROWS="${HALOGEN_WP_TM4_ROWS:-17}" HALOGEN_HT_W917="${HALOGEN_HT_W917:-15}"
+    export HALOGEN_WP_TM4_ROWS="${HALOGEN_WP_TM4_ROWS:-17}" HALOGEN_HT_W917="${HALOGEN_HT_W917:-79}"
+
+    export HALOGEN_HT_GU917="${HALOGEN_HT_GU917:-1}" HALOGEN_DN_SWAP_SEGS="${HALOGEN_DN_SWAP_SEGS:-8}" \
+           HALOGEN_WD_HEADS="${HALOGEN_WD_HEADS:-5632}"
+
+    export HALOGEN_WD_SERVE="${HALOGEN_WD_SERVE:-64}"
   fi
 
   case "${ENGINE_GEOM:-flash_next}" in flash_next|qwen4a3) export HALOGEN_PLD_SAMPLED="${HALOGEN_PLD_SAMPLED:-1}" ;; esac
