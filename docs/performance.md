@@ -6,6 +6,24 @@ checkpoint a machine, with the conditions each table names. Decode depends
 on how predictable the text is: quote the row for the kind of text you
 run, never one number for all of them.
 
+## 0.23.3, Qwen4-35B-A3B prompt processing
+
+Qwen4-35B-A3B on two machines of the kind above, each its own A/B: the 0.23.3 image against the 0.23.2 image at their
+defaults, a 65,536-token context, prompt tokens per second for one request at a time with a one-token reply (the
+reply's single step is included), every prompt cold (its own first line, so the prompt cache cannot serve it). Each
+cell is the change from 3 pairs of fresh servers in alternating order, 3 requests a size a server, with its 95% interval.
+
+| prompt tokens | machine A 0.23.2 | machine A 0.23.3 | change | machine B 0.23.2 | machine B 0.23.3 | change |
+|---|---|---|---|---|---|---|
+| 2,048 | 3,603 | 3,755 | +4.2% [+3.1, +5.4] | 3,762 | 3,925 | +4.3% [+3.6, +5.1] |
+| 8,192 | 3,611 | 3,855 | +6.8% [+6.4, +7.1] | 3,876 | 4,180 | +7.9% [+7.7, +8.0] |
+| 32,768 | 3,343 | 3,645 | +9.0% [+8.8, +9.2] | 3,567 | 3,932 | +10.2% [+9.6, +10.9] |
+
+A 48-token greedy reply to a 32,671-token prompt was identical in every run of both images on both machines.
+Decoding did not get slower: with 1, 8, 16 and 32 sessions at once, greedy and sampled, no cell on either machine
+read slower than 0.23.2, and with 8 to 32 sessions several cells read 1 to 4% faster. Greedy replies were identical in
+every run.
+
 ## 0.23.2, Qwen4-35B-A3B with many sessions at once
 
 Qwen4-35B-A3B on two machines of the kind above, each its own A/B: 32 slots (`HALOGEN_KV_SLOTS=32`), a 32,768-token
@@ -654,8 +672,8 @@ produced byte-identical output on every case**, on both checkpoints.
 Reproduce the numbers with the benchmarks baked into the image:
 
 ```bash
-podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.23.2 bench serial,mtp 256 low 3
-podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.23.2 sweep -p 8192,32768 -n 128
+podman run ... ghcr.io/peonist-ai/halogen-flash-server:0.23.3 bench serial,mtp 256 low 3
+podman run ... -e HALOGEN_PROMPT_CACHE=0 ghcr.io/peonist-ai/halogen-flash-server:0.23.3 sweep -p 8192,32768 -n 128
 ```
 
 Run the sweep with the prompt cache off, as above. It repeats one prompt per

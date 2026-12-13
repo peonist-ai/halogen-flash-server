@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.23.3
+
+Six reported problems are fixed, Qwen4-35B-A3B reads prompts up to 10% faster with the same output, and it serves eight requests at once, as 0.23.0 announced. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.2.
+
+### Added
+
+- `HALOGEN_CORS_ALLOW_ORIGINS` and `HALOGEN_CORS_ALLOW_HEADERS`: CORS for browser clients, off by default. The server answers a preflight from a listed origin and adds the `Access-Control-*` headers to its replies. `*` is refused unless an API key is set (`HALOGEN_API_KEY` or `HALOGEN_API_KEY_FILE`). (#316, thanks @style7en)
+- `/metrics` reports the prompt cache, the disk cache, the KV pool and the slots: stores, hits, restores and their seconds, evictions, the disk cache's bytes, records and budget, the pool's busy, held and waiting regions, and `halogen:slots` / `halogen:slot_ctx`. Three fields the report asked for are not available yet. (#317, thanks @Quat3rnion)
+- `HALOGEN_SCHEMA_LENIENT=1`: a response schema's `pattern` and `format` are accepted instead of refused. They are not enforced; each one is named in the request's log line and counted in `halogen:schema_keywords_unenforced_total`. `HALOGEN_SCHEMA_INT_BOUNDS=1`: `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` on an integer are enforced. Both are off by default, and in this release both apply to Qwen4-35B-A3B only. (#315, thanks @alexcf)
+- `HALOGEN_NGRAM_PREWARM=1`: once the server is up, it reads the lookup table into memory in the background at the lowest priority, capped to the free memory, so the first requests after a restart do not wait on the disk. Off by default; `ionice -c3 cat` over the table file does the same by hand. (#297, thanks @sarcomattys)
+
+### Fixed
+
+- Qwen4-35B-A3B calls the tools that a client's tool search loads, such as Claude Code's `tool_reference` results. The loaded tools now reach the model the way its chat template lists tools, instead of inside the tool result. `HALOGEN_TOOL_DEFER=1` restores the previous form. (#313, thanks @denis-susan)
+- `/v1/responses` keeps the reasoning items a client sends back, so the next turn sees the earlier reasoning, as on `/v1/chat/completions`. (#298, thanks @NovaNix)
+- Qwen4-35B-A3B served four requests at once in the published images since 0.23.0, not the eight that 0.23.0 announced. With `HALOGEN_KV_SLOTS` unset it now serves eight; Flash-Next and Qwen3.8-27B still serve four.
+
+### Changed
+
+- Qwen4-35B-A3B reads prompts faster with the same output: about 4% at 2,000 tokens, 7 to 8% at 8,000 and 9 to 10% at 32,000. With `HALOGEN_KV8=1` it reads long prompts from the 8-bit cache directly.
+
 ## 0.23.2
 
 Qwen4-35B-A3B serves many sessions at once faster. Flash-Next, Qwen3.8-27B, Loom programs, the tools and the front end are the same files as in 0.23.1.

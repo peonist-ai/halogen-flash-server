@@ -1,7 +1,11 @@
 {
-  "version": "0.23.2",
+  "version": "0.23.3",
   "release_date": "2026-12-12",
   "patch_notes": [
+    {
+      "version": "0.23.3",
+      "text": "Six reported problems are fixed: Qwen4-35B-A3B calls the tools a client's tool search loads, /v1/responses keeps reasoning between turns, opt-in CORS for browser clients, the prompt cache, disk cache, KV pool and slots on /metrics, opt-in schema pattern / format and integer bounds (Qwen4-35B-A3B), and an opt-in background warm-up of the lookup table. Qwen4-35B-A3B serves eight sessions at once by default, as 0.23.0 announced, and reads prompts 9 to 10% faster at 32,000 tokens with the same output. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
+    },
     {
       "version": "0.23.2",
       "text": "Qwen4-35B-A3B drafts for up to 64 sessions at once: about 18% more tokens per second at 16 sessions greedy (15% sampled), 4 to 10% more at 24 or 32, and slightly faster decoding at 1 and 8 sessions, with greedy replies unchanged. Set HALOGEN_KV_SLOTS to at least the number of sessions you serve at once (for example 16 or 32). Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
@@ -9,10 +13,6 @@
     {
       "version": "0.23.1",
       "text": "Prompt processing shows up in /metrics and /slots while it runs, for every request: prompt_tokens_total and prompt_tokens_seconds move during prefill instead of jumping when the request ends. Totals after a request and replies are unchanged."
-    },
-    {
-      "version": "0.23.0",
-      "text": "Loom programs run inside the server: point HALOGEN_CHECKPOINT at a Loom package folder and it is served with the same API, tool calling, structured output and reasoning controls. Qwen4-35B-A3B prefills long prompts faster and serves eight requests at once by default; replies are unchanged. Fixed: tool calls with a small max_tokens leaking the thinking budget, live /metrics counters and /slots fields, large JSON-schema enums, and halogen verify --measure on Qwen4 files."
     }
   ],
   "figures": {

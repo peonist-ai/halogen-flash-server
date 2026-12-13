@@ -2,6 +2,8 @@
 # halogen-flash-server: source shipped as-is, comments stripped. The README is the documentation.
 set -euo pipefail
 
+if [ -n "${HALOGEN_KV_SLOTS+x}" ] && [ -z "${HALOGEN_KV_SLOTS}" ]; then unset HALOGEN_KV_SLOTS; fi
+
 if [ "${1:-}" = halogen ]; then shift; exec /opt/halogen/bin/halogen "$@"; fi
 
 export HSA_DISABLE_COREDUMP_ON_EXCEPTION="${HSA_DISABLE_COREDUMP_ON_EXCEPTION:-1}"
@@ -1635,9 +1637,53 @@ FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_FORK_AUTO_END_ONLY HALOGEN_FORK_AUTO_KEEPS
 
 FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_AGENT_GUARD"
 FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_MODEL_NAME_CHECK"
+FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_CORS_ALLOW_ORIGINS HALOGEN_CORS_ALLOW_HEADERS"
+
+FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_NGRAM_PREWARM"
 ENGINE_ENV_U=()
 for _v in $FE_ONLY_FLAGS; do ENGINE_ENV_U+=(-u "$_v"); done
 unset _v
+
+ngram_prewarm() {
+  [ -z "${NGRAM_PREWARM_DONE:-}" ] || return 0
+  NGRAM_PREWARM_DONE=1
+  local t="${HALOGEN_NGRAM_TABLE:-}"
+  [ "${HALOGEN_NGRAM_PREWARM:-}" = 1 ] || return 0
+  if [ -z "$t" ]; then
+    echo "halogen: HALOGEN_NGRAM_PREWARM=1 skipped: this model has no separate lookup table file (it is inside the checkpoint, which is already loaded, or the model has none)."
+    return 0
+  fi
+  if [ ! -f "$t" ]; then
+    echo "halogen: HALOGEN_NGRAM_PREWARM=1 skipped: $t is not a file."
+    return 0
+  fi
+  local size avail_k budget mib
+  size=$(wc -c < "$t" 2>/dev/null | tr -d ' ')
+  avail_k=$(awk '/^MemAvailable/{a=$2} /^CmaFree/{c=$2} /^CmaTotal/{ct=$2; hc=1} END{if (hc && c > ct) c = ct; if (a != "") printf "%d", a-c}' "${_hg_proc:-/proc}/meminfo" 2>/dev/null)
+  if [ -z "$size" ] || [ "$size" -le 0 ] 2>/dev/null || [ -z "$avail_k" ]; then
+    echo "halogen: HALOGEN_NGRAM_PREWARM=1 skipped: could not read the table's size or the host's free memory."
+    return 0
+  fi
+  budget=$(( avail_k * 1024 - 4 * 1073741824 ))
+  [ "$budget" -gt "$size" ] && budget=$size
+  mib=$(( budget / 1048576 ))
+  if [ "$mib" -lt 1024 ]; then
+    echo "halogen: HALOGEN_NGRAM_PREWARM=1 skipped: only $(awk -v k="$avail_k" 'BEGIN{printf "%.1f", k/1048576}') GiB of host memory is available, no room beside the 4 GiB margin."
+    return 0
+  fi
+  local lead=""
+  command -v nice >/dev/null 2>&1 && lead="nice -n 19"
+  command -v ionice >/dev/null 2>&1 && lead="$lead ionice -c3"
+  echo "halogen: warming the lookup table in the background: $t, $(awk -v m="$mib" -v s="$size" 'BEGIN{printf "%.1f of %.1f GiB", m/1024, s/1073741824}') (HALOGEN_NGRAM_PREWARM=1)"
+  (
+    t0=$SECONDS
+
+    $lead dd if="$t" of=/dev/null bs=1M count="$mib" 2>/dev/null
+    echo "halogen: the lookup table warm read ended after $((SECONDS - t0)) s"
+  ) &
+  NGRAM_PREWARM_PID=$!
+  return 0
+}
 
 start_engine() {
   need_ckpt
@@ -1653,6 +1699,7 @@ start_engine() {
     wait "$ENGINE_PID" 2>/dev/null || true
     exit 1
   fi
+  ngram_prewarm
 
   WATCHDOG_PID=""
   if [ "${HALOGEN_ENGINE_WATCHDOG_S:-180}" -gt 0 ]; then
@@ -2483,6 +2530,7 @@ all)
     npu_fclk_release
     exit 1
   fi
+  ngram_prewarm
 
   "${_hg_python:-python3}" /halogen/tools/serve_api.py \
     --tokenizer "$HALOGEN_TOKENIZER" \
