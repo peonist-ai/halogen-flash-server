@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.4
+
+Qwen4-35B-A3B serves many requests at once faster and with less waiting. Greedy replies are unchanged. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.3.
+
+### Changed
+
+- Qwen4-35B-A3B fits more requests at once and starts short requests sooner when the server is busy. When memory runs out, a long reply can now end early with `finish_reason` `length` instead of waiting to start.
+- Long conversations on Qwen4-35B-A3B reach the first token sooner.
+
 ## 0.23.3
 
 Six reported problems are fixed, Qwen4-35B-A3B reads prompts up to 10% faster with the same output, and it serves eight requests at once, as 0.23.0 announced. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.2.

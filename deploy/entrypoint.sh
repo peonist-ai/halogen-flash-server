@@ -879,8 +879,13 @@ conc_mode_defaults() {
   if is_gguf 2>/dev/null; then cur=0; elif ckpt_facts && [ "$CK_OWN_PREC" != "1" ]; then cur=0; fi
   case "${HALOGEN_CHECKPOINT:-}" in *.gguf|*/qwen38-flash-next-w4b.hgn) cur=0 ;; esac
 
-  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] && cur=0
-  [ "$cur" = 1 ] && export HALOGEN_NGRAM_DEC_EARLY="${HALOGEN_NGRAM_DEC_EARLY:-1}"
+  if [ "$cur" = 1 ]; then
+    if [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
+      export HALOGEN_NGRAM_DEC_EARLY="${HALOGEN_NGRAM_DEC_EARLY:-5}"
+    else
+      export HALOGEN_NGRAM_DEC_EARLY="${HALOGEN_NGRAM_DEC_EARLY:-1}"
+    fi
+  fi
   case "${HALOGEN_CONC_MODE:-}" in 1) ;; *) return 0 ;; esac
 
   local int=3 t1=3
