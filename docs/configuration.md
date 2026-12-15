@@ -30,7 +30,7 @@ conversation from the start or pick up where it left off.
 | | what it does | follow-up turn at 100k | repeat answers identical? |
 |---|---|---|---|
 | **`2`** *(default)* | Saves its place at the end of the system prompt, at the start of the last message and at the end of every request | **~2 s** | no |
-| `1` | Saves its place only at fixed checkpoints | ~17 s typical, ~32 s worst | **yes** |
+| `1` | Saves its place once a request, at the last prefill chunk boundary at or below the end of the prompt | ~17 s typical, ~32 s worst | **yes** |
 | `0` | Never saves its place | ~88 s | yes |
 
 The follow-up figures are measured over a 20-turn conversation growing from
@@ -52,6 +52,20 @@ is what a conversation measures.
 evaluation suites, regression tests, A/B comparisons, or anything audited.
 With `1`, an answer served from the cache is byte-for-byte what a cold run
 would have produced.
+
+Where mode `1` saves: once per request, at the last multiple of the prefill
+chunk (`HALOGEN_PREFILL_CHUNK`, 32,768 by default) at or below the end of the
+prompt. A 75,000-token prompt saves at 65,536. A 200,000-token prompt saves at
+196,608 only, not at every boundary below it. A prompt shorter than one chunk
+saves nothing, so the system prompt gets no save of its own. None of the
+default's other places (the end of the system prompt, the start of the last
+message, the end of the request, the end of the reply) are saved in mode `1`.
+A follow-up turn re-reads everything past the last boundary it crossed, so its
+cost climbs as the conversation grows and drops again at the next boundary.
+Because the save sits below the end of the prompt, a later request that shares
+the conversation up to that boundary resumes from it even if it is shorter or
+ends differently. `HALOGEN_PREFILL_CHUNK=8192` makes the boundaries finer, at
+about 13% less prefill throughput.
 
 **Use `0` for many short unrelated prompts.** Nothing is shared between them,
 so saving state is pure overhead.
@@ -345,7 +359,10 @@ most recently *used* history entries, not the newest: a harness that sends
 the whole history plus a side question (an idle recap, say) and then drops
 that turn continues from where the side turn branched. Conversations taking
 turns each resume from their own state, and requests that share a system
-prompt and ask different things resume from it as well.
+prompt and ask different things resume from it as well. These counts are the
+default mode's. With `HALOGEN_PROMPT_CACHE=1` a request adds at most one entry
+(see [Choosing a cache mode](#choosing-a-cache-mode)), and the same cap and
+eviction rule apply.
 
 | lever | when |
 |---|---|
