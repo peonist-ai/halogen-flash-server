@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.23.5
+
+Four reported problems are fixed. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.4.
+
+### Fixed
+
+- Qwen4-35B-A3B: with `HALOGEN_KV_SLOTS` raised above 8, some requests with a JSON schema stopped partway with an error while other requests were running. This affected 0.23.2 to 0.23.4; the default of 8 slots was not affected.
+- Qwen4-35B-A3B: when the disk prompt cache is full, removing the oldest entries no longer makes the next request wait. Flash-Next gets this fix in its next update. (#295, thanks @TRIBUSeric)
+- A request that names another halogen GPU model, not the one loaded, gets a 404 `model_not_found` instead of being served by the loaded model. (#322, thanks @0x62ash)
+- When a tool parameter accepts a string or a list, a list the model writes arrives as a list, streamed or not, on every model. A plain word or a number still arrives as the text the model wrote, and the same holds for a string that may also be an object. (#323, thanks @tehcrashxor)
+- The startup line about the NPU models' host memory says that part of it is taken at start (a speech model takes most of its share then), not only as the models are used. (#256, thanks @danielmeneses)
+
+### Documentation
+
+- GGUF: which model's files are read, how much memory the repacked weights take, and why a 1,048,576-position context does not fit beside them on a 124 GiB host. (#324, thanks @zdx52)
+
 ## 0.23.4
 
 Qwen4-35B-A3B serves many requests at once faster and with less waiting. Greedy replies are unchanged. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.3.

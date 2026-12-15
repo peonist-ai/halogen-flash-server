@@ -356,7 +356,8 @@ kv_budget_note() {
   if [ "${npu_b:-0}" -gt 0 ]; then
     npu_gib=$(awk -v b="$npu_b" 'BEGIN{printf "%.1f", b / 1073741824}')
     fl="${HALOGEN_NPU_HOST_FLOOR_GIB:-4}"
-    echo "halogen: NPU models: up to about ${npu_gib} GiB of host memory as they are used (the size of their files, pinned), on top of the budget above."
+
+    echo "halogen: NPU models: up to about ${npu_gib} GiB of host memory (the size of their files, pinned), on top of the budget above. Part of it is taken at start, before any request (a speech model takes most of its share then), and the rest as the models are used; only leaving a model out of HALOGEN_NPU_MODELS avoids its share."
     awk -v kv="$kv_gib" -v cg="$cache_gib" -v av="$avail_gib" -v w="$w_gib" -v npu="$npu_gib" -v fl="$fl" 'BEGIN{ if (av != "?" && kv+cg+w+npu+fl > av)
       printf "halogen: WARNING: with these NPU models the host does not have room for everything once it is in use: %.1f GiB for the Flash model (weights, pool, prompt cache) and %.1f for the NPU models against %.1f GiB available now.\n  Pinned memory cannot be swapped, so the host runs out of memory. Name fewer models in HALOGEN_NPU_MODELS, or lower HALOGEN_KV_POOL_POSITIONS.\n%s", kv+cg+w, npu, av,
         (fl + 0 > 0) ? sprintf("  The NPU engine answers 503 instead of taking a new buffer while MemAvailable is under %s GiB (HALOGEN_NPU_HOST_FLOOR_GIB).\n", fl) : "" > "/dev/stderr" }'

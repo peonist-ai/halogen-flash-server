@@ -15,7 +15,7 @@ podman run --rm -p 8731:8731 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -e HALOGEN_CHECKPOINT=/models/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf \
   -v ~/gguf-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.4
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.5
 ```
 
 Name any shard of a split; the siblings are found by name. With
@@ -188,6 +188,17 @@ and was fitted to our trunk; on unsloth's it accepts fewer draft tokens on
 prose (45% against 59%) and the same on code, which is inside the decode
 numbers above.
 
+**Which model, and how much memory.** Only GGUF files of Qwen3.8-Flash-Next
+are read (architecture `qwen4exp`). A file whose layer, expert or width counts
+are not Flash-Next's is refused at startup, whatever its name says;
+Qwen4-35B-A3B is served from its own checkpoint. The repacked weights stay in
+RAM: 68 to 72 GiB for the `IQ4_XS` files measured above, and no smaller file
+loads, since the IQ2 and IQ1 types are refused. Beside them, a
+1,048,576-position context (`HALOGEN_CTX=1048576`) does not fit on a 124 GiB
+host: the KV pool covers at least the whole context at any slot count, and
+with the default prompt cache the total passes what the host has.
+`HALOGEN_FLASH_PIN_TRUNK` does not apply to a GGUF.
+
 ## Convert a GGUF once
 
 Since 0.12.1 the image has a `convert` mode that writes the same lossless
@@ -200,7 +211,7 @@ podman run --rm \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/gguf-models:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.4 \
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.5 \
   convert /models/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf /models/flash-next-iq4xs.hgn
 ```
 
