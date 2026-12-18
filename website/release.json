@@ -1,7 +1,11 @@
 {
-  "version": "0.23.5",
-  "release_date": "2026-12-15",
+  "version": "0.23.6",
+  "release_date": "2026-12-18",
   "patch_notes": [
+    {
+      "version": "0.23.6",
+      "text": "Qwen4-35B-A3B drafts with a block drafter beside its draft head and verifies longer drafts in one pass: faster alone and with several sessions at once, greedy replies unchanged. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
+    },
     {
       "version": "0.23.5",
       "text": "Four reported problems are fixed: JSON schema replies on Qwen4-35B-A3B no longer stop partway with many sessions at once, a full disk prompt cache no longer slows the next request on Qwen4-35B-A3B, a request naming another halogen model gets a 404, and string-or-list tool arguments keep their list. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
@@ -9,10 +13,6 @@
     {
       "version": "0.23.4",
       "text": "Qwen4-35B-A3B serves many sessions at once faster and with less waiting, and long conversations reach the first token sooner. Greedy replies are unchanged."
-    },
-    {
-      "version": "0.23.3",
-      "text": "Six reported problems are fixed: Qwen4-35B-A3B calls the tools a client's tool search loads, /v1/responses keeps reasoning between turns, opt-in CORS for browser clients, the prompt cache, disk cache, KV pool and slots on /metrics, opt-in schema pattern / format and integer bounds (Qwen4-35B-A3B), and an opt-in background warm-up of the lookup table. Qwen4-35B-A3B serves eight sessions at once by default, as 0.23.0 announced, and reads prompts 9 to 10% faster at 32,000 tokens with the same output. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
     }
   ],
   "figures": {

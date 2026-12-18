@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.6
+
+Qwen4-35B-A3B drafts faster, alone and with several sessions at once. Greedy replies are unchanged. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.5.
+
+### Changed
+
+- Qwen4-35B-A3B drafts with a block drafter beside its draft head and picks between them per session. Put `qwen4-35b-a3b-dflash2-mixed.hgn` beside the checkpoint (it is in the model's Hugging Face repo, 305 MB; with `HALOGEN_DOWNLOAD` set it is fetched once). Without the file, Qwen4 drafts as in 0.23.5. `HALOGEN_DF2_FILE=none` turns it off.
+- Qwen4-35B-A3B checks longer drafts in one pass, and a reply that reaches its thinking budget keeps drafting while the thinking block is closed.
+- Qwen4-35B-A3B samples with a new draw (coupled Gumbel-Max): replies follow the same distribution as before, but a fixed seed gives a different text than 0.23.5. `HALOGEN_SAMPLED_GUMBEL=0` restores the previous draw.
+
 ## 0.23.5
 
 Four reported problems are fixed. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.4.

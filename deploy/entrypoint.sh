@@ -368,6 +368,20 @@ gguf_file_type() {
   "${_hg_tools:-${ENGINE_TOOLS:-/usr/local/bin/halogen-tools}}" gguf-type "$1" 2>/dev/null || true
 }
 
+gguf_arch() {
+  local f="$1" first
+  first=$(printf '%s' "$f" | sed 's/-[0-9]\{5\}-of-\([0-9]\{5\}\)\.gguf$/-00001-of-\1.gguf/')
+  [ -f "$first" ] && f="$first"
+  "${_hg_tools:-${ENGINE_TOOLS:-/usr/local/bin/halogen-tools}}" gguf-arch "$f" 2>/dev/null || true
+}
+gguf_flash_only() {
+  local arch; arch=$(gguf_arch "$1")
+  [ -z "$arch" ] || [ "$arch" = qwen4exp ] && return 0
+  echo "halogen: $(basename "$1") is a GGUF of architecture '$arch'; this image reads GGUF files of Qwen3.8-Flash-Next (qwen4exp) only, so it is refused." >&2
+  echo "  Qwen4-35B-A3B and Qwen3.8-27B are served only from their own .hgn checkpoints (docs/gguf.md)." >&2
+  exit 1
+}
+
 gtt_note() {
   local KV_PP KV_ROWS SLOT_B; kv_rates
   local sys="${_hg_sys:-/sys}" f used="" total="" holders
@@ -735,6 +749,9 @@ Q4_DRAFTER_NAME="qwen4-35b-a3b-drafter-v2.hgn"
 Q4_DRAFTER_BYTES=510166272
 Q4_DRAFTER_PREV="qwen4-35b-a3b-drafter-v1.hgn"
 Q4_DRAFTER_REPO="peonist-ai/halogen-qwen4-35b-a3b-ht4"
+
+Q4_DF2_NAME="qwen4-35b-a3b-dflash2-mixed.hgn"
+Q4_DF2_BYTES=304629120
 check_ngram_table() {
   [ "${ENGINE_GEOM:-flash_next}" = dense27 ] && return 0
   ckpt_facts || return 0
@@ -901,14 +918,19 @@ conc_mode_defaults() {
     export HALOGEN_WIDE_PASS="${HALOGEN_WIDE_PASS:-1307967}" HALOGEN_HT_WIDE_TILE="${HALOGEN_HT_WIDE_TILE:-2}" \
            HALOGEN_HT_DN889="${HALOGEN_HT_DN889:-3}"
 
-    export HALOGEN_WIDE_DRAFT="${HALOGEN_WIDE_DRAFT:-63}"
+    export HALOGEN_WIDE_DRAFT="${HALOGEN_WIDE_DRAFT:-127}"
 
     export HALOGEN_HC_SN_DEC="${HALOGEN_HC_SN_DEC:-2}"
 
-    export HALOGEN_WP_TM4_ROWS="${HALOGEN_WP_TM4_ROWS:-17}" HALOGEN_HT_W917="${HALOGEN_HT_W917:-79}"
+    export HALOGEN_WP_TM4_ROWS="${HALOGEN_WP_TM4_ROWS:-17}" HALOGEN_HT_W917="${HALOGEN_HT_W917:-463}"
 
     export HALOGEN_HT_GU917="${HALOGEN_HT_GU917:-1}" HALOGEN_DN_SWAP_SEGS="${HALOGEN_DN_SWAP_SEGS:-8}" \
-           HALOGEN_WD_HEADS="${HALOGEN_WD_HEADS:-5632}"
+           HALOGEN_WD_HEADS="${HALOGEN_WD_HEADS:-56832}"
+
+    export HALOGEN_WP_TM8_ROWS="${HALOGEN_WP_TM8_ROWS:-32}" HALOGEN_HC_KS="${HALOGEN_HC_KS:-4}" \
+           HALOGEN_DN_REPLAY_BATCH="${HALOGEN_DN_REPLAY_BATCH:-1}" HALOGEN_FORCED_SPEC="${HALOGEN_FORCED_SPEC:-1}" \
+           HALOGEN_SAMPLED_GUMBEL="${HALOGEN_SAMPLED_GUMBEL:-1}" HALOGEN_WD_MAXLEN="${HALOGEN_WD_MAXLEN:-4}" \
+           HALOGEN_CONC_PROD="${HALOGEN_CONC_PROD:-0.10}"
 
     export HALOGEN_WD_SERVE="${HALOGEN_WD_SERVE:-64}"
   fi
@@ -1095,6 +1117,7 @@ need_ckpt() {
     echo "  or point:  -e HALOGEN_CHECKPOINT=/models/<file>.hgn (or any shard of a GGUF)" >&2
     exit 1; }
   is_gguf || drafter_head
+  is_gguf || df2_drafter
   if is_gguf; then check_gguf; else check_sidecar; fi
   legacy_note
   check_ngram_table
@@ -1140,6 +1163,7 @@ need_head() {
 }
 check_gguf() {
   local dir; dir="$(dirname "$HALOGEN_CHECKPOINT")"
+  gguf_flash_only "$HALOGEN_CHECKPOINT"
   echo "halogen: $HALOGEN_CHECKPOINT is a GGUF: it is repacked into RAM at startup, losslessly (every start, unless"
   echo "         HALOGEN_GGUF_CACHE is set: then the repack is written once and read on later starts)"
   echo "         (about 20 s from a cold NVMe disk on the reference machine, 9 s warm; with HALOGEN_GGUF_CACHE a"
@@ -1289,6 +1313,33 @@ drafter_head() {
       qwen38-flash-next-*) echo "halogen: draft head: the checkpoint's own ($DRAFTER_NAME is not in $dir$([ -n "${HALOGEN_DOWNLOAD:-}" ] || echo '; HALOGEN_DOWNLOAD fetches it'))" ;;
       *) echo "halogen: draft head: the checkpoint's own ($DRAFTER_NAME, the shipped head, is not in $dir: put it there${DRAFTER_REPO:+ from $DRAFTER_REPO} to draft with it)" ;;
     esac
+  fi
+}
+
+df2_drafter() {
+  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
+  [ "${HALOGEN_MTP:-1}" = "0" ] && return 0
+  case "${HALOGEN_DF2_FILE:-}" in
+    none|0) unset HALOGEN_DF2_FILE; echo "halogen: the block drafter is off (HALOGEN_DF2_FILE=none)"; return 0 ;;
+    "") ;;
+    *) [ -f "$HALOGEN_DF2_FILE" ] || { echo "halogen: HALOGEN_DF2_FILE=$HALOGEN_DF2_FILE does not exist." >&2; exit 1; }
+       export HALOGEN_DF2_SWEEP16="${HALOGEN_DF2_SWEEP16:-1}" HALOGEN_DF2_SHORTLIST="${HALOGEN_DF2_SHORTLIST:-16384}" \
+              HALOGEN_DF2_AUTO="${HALOGEN_DF2_AUTO:-1}" HALOGEN_DF2_AUTO_FLOOR="${HALOGEN_DF2_AUTO_FLOOR:-4.0}"
+       echo "halogen: block drafter $(basename "$HALOGEN_DF2_FILE") (HALOGEN_DF2_FILE)"; return 0 ;;
+  esac
+  case "$(hgn_model_id "${DELTA_BASE:-$HALOGEN_CHECKPOINT}")" in qwen4-35b-a3b*) ;; *) return 0 ;; esac
+  local dir f; dir="$(dirname "$HALOGEN_CHECKPOINT")"; f="$dir/$Q4_DF2_NAME"
+  if [ ! -f "$f" ] && [ -n "${HALOGEN_DOWNLOAD:-}" ] && [ -w "$dir" ] && download_room_check "$dir" "$Q4_DF2_BYTES"; then
+    echo "halogen: fetching the block drafter $Q4_DF2_NAME from $HALOGEN_DOWNLOAD ($(awk -v b="$Q4_DF2_BYTES" 'BEGIN{printf "%.1f GiB", b/1073741824}'))"
+    HF_HUB_OFFLINE=0 "${_hg_hf:-hf}" download "$HALOGEN_DOWNLOAD" "$Q4_DF2_NAME" --local-dir "$dir" > /dev/null 2>&1 \
+      || echo "halogen: the block drafter was not fetched; the draft head drafts alone." >&2
+  fi
+  if [ -f "$f" ] && [ "$(head -c 4 "$f" 2>/dev/null)" = "HGN1" ]; then
+    export HALOGEN_DF2_FILE="$f" HALOGEN_DF2_SWEEP16="${HALOGEN_DF2_SWEEP16:-1}" HALOGEN_DF2_SHORTLIST="${HALOGEN_DF2_SHORTLIST:-16384}" \
+           HALOGEN_DF2_AUTO="${HALOGEN_DF2_AUTO:-1}" HALOGEN_DF2_AUTO_FLOOR="${HALOGEN_DF2_AUTO_FLOOR:-4.0}"
+    echo "halogen: block drafter $Q4_DF2_NAME (HALOGEN_DF2_FILE=none turns it off)"
+  else
+    echo "halogen: block drafter: none ($Q4_DF2_NAME is not in $dir: put it there from $Q4_DRAFTER_REPO to draft with it)"
   fi
 }
 
@@ -2628,6 +2679,7 @@ convert)
   fi
   [ -f "$IN" ] || { echo "halogen convert: $IN is not there (mount the models volume and name a file inside it)" >&2; exit 1; }
   [ "$(head -c 4 "$IN" 2>/dev/null)" = "GGUF" ] || { echo "halogen convert: $IN is not a GGUF (its first bytes are not GGUF)" >&2; exit 1; }
+  gguf_flash_only "$IN"
   OUTDIR="$(dirname "$OUT")"
   [ -d "$OUTDIR" ] && [ -w "$OUTDIR" ] || { echo "halogen convert: cannot write into $OUTDIR (is the volume mounted read-write?)" >&2; exit 1; }
   need_head "$(dirname "$IN")"
