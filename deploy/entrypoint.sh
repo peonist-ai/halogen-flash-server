@@ -1070,6 +1070,8 @@ engine_argv() {
     [ "$mt" -gt 110000000000 ] && mt=110000000000
     ENGINE_ARGV+=("--device=amdgpu://?completion_spin_ns=4294967295" --pool_backing=elastic "--memory_bytes=$mt"
                   "--sampler=${HALOGEN_LOOM_SAMPLER:-1}")
+
+    [ "${HALOGEN_LOOM_LOGPROBS:-0}" = 1 ] && ENGINE_ARGV+=("--logprobs=1")
     ENGINE_ARGV+=("--host=$1" "--port=$ENG_PORT")
   else
     ENGINE_ARGV=(--ck "$HALOGEN_CHECKPOINT" --port "$ENG_PORT" --bind "$1"

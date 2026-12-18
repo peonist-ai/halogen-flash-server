@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.7
+
+Fixes a Qwen4-35B-A3B crash in 0.23.6, and Loom programs can return token logprobs (opt-in). Every reply 0.23.6 finished on the native models is unchanged.
+
+### Fixed
+
+- Qwen4-35B-A3B could exit with `joint_commit: segment N keep 0 outside [1, 1]` (the client sees a 502 and the server shuts down) when several sessions ran at once and one of them was sampled with strict tools. Fixed. On 0.23.6, `HALOGEN_SAMPLED_GUMBEL=0` avoids it.
+
+### Added
+
+- Loom programs answer OpenAI `logprobs` / `top_logprobs` requests when the server starts with `HALOGEN_LOOM_LOGPROBS=1` (off by default: without it nothing changes).
+  - Limits: the package's card must turn its logits export on (`llm.logits`, off in published packages) and list its vocabulary; a request that combines logprobs with `min_p`, `response_format` or strict tools is refused with the reason; while a logprobs request runs, other requests on that server do not draft; a server started with it does not grow past its package's preset number of slots (further requests wait).
+
 ## 0.23.6
 
 Qwen4-35B-A3B drafts faster, alone and with several sessions at once. Greedy replies are unchanged. Flash-Next, Qwen3.8-27B and Loom programs run the same engines as in 0.23.5.
