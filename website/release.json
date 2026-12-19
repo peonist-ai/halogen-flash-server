@@ -1,7 +1,11 @@
 {
-  "version": "0.23.8",
-  "release_date": "2026-12-18",
+  "version": "0.23.9",
+  "release_date": "2026-12-19",
   "patch_notes": [
+    {
+      "version": "0.23.9",
+      "text": "Faster Qwen4-35B-A3B drafting on prose and long prompts; fixes an engine exit on short replies with thinking on. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
+    },
     {
       "version": "0.23.8",
       "text": "Faster Qwen4-35B-A3B prefill on long prompts. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."

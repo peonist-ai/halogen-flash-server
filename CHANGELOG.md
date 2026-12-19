@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.9
+
+Qwen4-35B-A3B: faster drafting on prose and long prompts, and a fix for an engine exit on short replies with thinking on. Every other model is unchanged.
+
 ## 0.23.8
 
 Faster prefill for Qwen4-35B-A3B on long prompts. Every other model is unchanged.

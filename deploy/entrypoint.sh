@@ -1328,6 +1328,20 @@ drafter_head() {
   fi
 }
 
+df2_defaults() {
+  export HALOGEN_DF2_SWEEP16="${HALOGEN_DF2_SWEEP16:-1}" HALOGEN_DF2_SHORTLIST="${HALOGEN_DF2_SHORTLIST:-auto}" \
+         HALOGEN_DF2_OOV_CD="${HALOGEN_DF2_OOV_CD:-0}" HALOGEN_DF2_FAST_Q4="${HALOGEN_DF2_FAST_Q4:-1}" \
+         HALOGEN_DF2_SWEEP16_OPT="${HALOGEN_DF2_SWEEP16_OPT:-1}" HALOGEN_DN_RR_FORM="${HALOGEN_DN_RR_FORM:-3}" \
+         HALOGEN_HT_GRP4_ROWS="${HALOGEN_HT_GRP4_ROWS:-6}" HALOGEN_DF2_AUTO="${HALOGEN_DF2_AUTO:-1}" \
+         HALOGEN_DF2_LAZY_INGEST="${HALOGEN_DF2_LAZY_INGEST:-1}" HALOGEN_DF2_V2_KV="${HALOGEN_DF2_V2_KV:-1}" \
+         HALOGEN_DF2_AUTO_V2_FIRST="${HALOGEN_DF2_AUTO_V2_FIRST:-1}" HALOGEN_DF2_AUTO_V2_W="${HALOGEN_DF2_AUTO_V2_W:-4}" \
+         HALOGEN_DF2_AUTO_PROMOTE="${HALOGEN_DF2_AUTO_PROMOTE:-3.50}" HALOGEN_DF2_AUTO_RETIRE="${HALOGEN_DF2_AUTO_RETIRE:-24}" \
+         HALOGEN_DF2_AUTO_FLOOR="${HALOGEN_DF2_AUTO_FLOOR:-3.50}" HALOGEN_DF2_AUTO_RATIO="${HALOGEN_DF2_AUTO_RATIO:-1.00}" \
+         HALOGEN_DF2_AUTO_W="${HALOGEN_DF2_AUTO_W:-6}" HALOGEN_DF2_AUTO_EARLY_W="${HALOGEN_DF2_AUTO_EARLY_W:-3}" \
+         HALOGEN_DF2_AUTO_REST="${HALOGEN_DF2_AUTO_REST:-16}" HALOGEN_DF2_AUTO_BACKOFF="${HALOGEN_DF2_AUTO_BACKOFF:-1}" \
+         HALOGEN_DF2_AUTO_MAX_PROBES="${HALOGEN_DF2_AUTO_MAX_PROBES:-2}"
+}
+
 df2_drafter() {
   [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
   [ "${HALOGEN_MTP:-1}" = "0" ] && return 0
@@ -1335,8 +1349,7 @@ df2_drafter() {
     none|0) unset HALOGEN_DF2_FILE; echo "halogen: the block drafter is off (HALOGEN_DF2_FILE=none)"; return 0 ;;
     "") ;;
     *) [ -f "$HALOGEN_DF2_FILE" ] || { echo "halogen: HALOGEN_DF2_FILE=$HALOGEN_DF2_FILE does not exist." >&2; exit 1; }
-       export HALOGEN_DF2_SWEEP16="${HALOGEN_DF2_SWEEP16:-1}" HALOGEN_DF2_SHORTLIST="${HALOGEN_DF2_SHORTLIST:-16384}" \
-              HALOGEN_DF2_AUTO="${HALOGEN_DF2_AUTO:-1}" HALOGEN_DF2_AUTO_FLOOR="${HALOGEN_DF2_AUTO_FLOOR:-4.0}"
+       df2_defaults
        echo "halogen: block drafter $(basename "$HALOGEN_DF2_FILE") (HALOGEN_DF2_FILE)"; return 0 ;;
   esac
   case "$(hgn_model_id "${DELTA_BASE:-$HALOGEN_CHECKPOINT}")" in qwen4-35b-a3b*) ;; *) return 0 ;; esac
@@ -1347,8 +1360,7 @@ df2_drafter() {
       || echo "halogen: the block drafter was not fetched; the draft head drafts alone." >&2
   fi
   if [ -f "$f" ] && [ "$(head -c 4 "$f" 2>/dev/null)" = "HGN1" ]; then
-    export HALOGEN_DF2_FILE="$f" HALOGEN_DF2_SWEEP16="${HALOGEN_DF2_SWEEP16:-1}" HALOGEN_DF2_SHORTLIST="${HALOGEN_DF2_SHORTLIST:-16384}" \
-           HALOGEN_DF2_AUTO="${HALOGEN_DF2_AUTO:-1}" HALOGEN_DF2_AUTO_FLOOR="${HALOGEN_DF2_AUTO_FLOOR:-4.0}"
+    export HALOGEN_DF2_FILE="$f"; df2_defaults
     echo "halogen: block drafter $Q4_DF2_NAME (HALOGEN_DF2_FILE=none turns it off)"
   else
     echo "halogen: block drafter: none ($Q4_DF2_NAME is not in $dir: put it there from $Q4_DRAFTER_REPO to draft with it)"
