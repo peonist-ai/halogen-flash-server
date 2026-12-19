@@ -891,6 +891,15 @@ model_sampling_defaults() {
   fi
   return 0
 }
+
+q4_prefill_defaults() {
+  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
+  export HALOGEN_ATTN_QS_UNION_V2="${HALOGEN_ATTN_QS_UNION_V2:-1}" \
+         HALOGEN_ATTN_QS_UNION_V2_MIN_KV="${HALOGEN_ATTN_QS_UNION_V2_MIN_KV:-32769}" \
+         HALOGEN_IX_RADIX="${HALOGEN_IX_RADIX:-1}" HALOGEN_IX_TM_MIN_BLK="${HALOGEN_IX_TM_MIN_BLK:-16384}" \
+         HALOGEN_LAST_LAYER_PRUNE="${HALOGEN_LAST_LAYER_PRUNE:-2}" HALOGEN_MATMUL_NEAR="${HALOGEN_MATMUL_NEAR:-1}"
+  return 0
+}
 conc_mode_defaults() {
 
   local cur=1
@@ -1126,6 +1135,7 @@ need_ckpt() {
   check_vision
   conc_mode_note
   model_sampling_defaults
+  q4_prefill_defaults
   adapters_setup
   dense_stack_defaults
   kv_budget_note

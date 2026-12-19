@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.8
+
+Faster prefill for Qwen4-35B-A3B on long prompts. Every other model is unchanged.
+
 ## 0.23.7
 
 Fixes a Qwen4-35B-A3B crash in 0.23.6, and Loom programs can return token logprobs (opt-in). Every reply 0.23.6 finished on the native models is unchanged.

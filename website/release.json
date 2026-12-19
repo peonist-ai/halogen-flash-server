@@ -1,7 +1,11 @@
 {
-  "version": "0.23.7",
+  "version": "0.23.8",
   "release_date": "2026-12-18",
   "patch_notes": [
+    {
+      "version": "0.23.8",
+      "text": "Faster Qwen4-35B-A3B prefill on long prompts. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."
+    },
     {
       "version": "0.23.7",
       "text": "Fixes a Qwen4-35B-A3B crash when sampled tool-calling sessions ran alongside others, and Loom programs can return token logprobs (opt-in)."
