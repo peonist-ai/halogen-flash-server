@@ -1,7 +1,11 @@
 {
-  "version": "0.23.9",
-  "release_date": "2026-12-19",
+  "version": "0.23.10",
+  "release_date": "2026-12-20",
   "patch_notes": [
+    {
+      "version": "0.23.10",
+      "text": "Faster Qwen4-35B-A3B long prompts; Loom programs honor the slot count and no longer stop under extra load; Qwen4 draft acceptance reads correctly. Flash-Next and Qwen3.8-27B are unchanged."
+    },
     {
       "version": "0.23.9",
       "text": "Faster Qwen4-35B-A3B drafting on prose and long prompts; fixes an engine exit on short replies with thinking on. Flash-Next, Qwen3.8-27B and Loom programs are unchanged."

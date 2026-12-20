@@ -894,7 +894,7 @@ model_sampling_defaults() {
 
 q4_prefill_defaults() {
   [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
-  export HALOGEN_ATTN_QS_UNION_V2="${HALOGEN_ATTN_QS_UNION_V2:-1}" \
+  export HALOGEN_ATTN_QS_UNION_V2="${HALOGEN_ATTN_QS_UNION_V2:-5}" \
          HALOGEN_ATTN_QS_UNION_V2_MIN_KV="${HALOGEN_ATTN_QS_UNION_V2_MIN_KV:-32769}" \
          HALOGEN_IX_RADIX="${HALOGEN_IX_RADIX:-1}" HALOGEN_IX_TM_MIN_BLK="${HALOGEN_IX_TM_MIN_BLK:-16384}" \
          HALOGEN_LAST_LAYER_PRUNE="${HALOGEN_LAST_LAYER_PRUNE:-2}" HALOGEN_MATMUL_NEAR="${HALOGEN_MATMUL_NEAR:-1}"
@@ -1070,7 +1070,14 @@ engine_argv() {
 
     ENGINE_ARGV=("--package=$HALOGEN_CHECKPOINT/model.json")
 
-    [ -n "${HALOGEN_KV_SLOTS:-}" ] && [ "$HALOGEN_KV_SLOTS" != 4 ] && ENGINE_ARGV+=("--rows=$HALOGEN_KV_SLOTS")
+    if [ -n "${HALOGEN_KV_SLOTS:-}" ]; then
+      case "$HALOGEN_KV_SLOTS" in
+        ''|*[!0-9]*|0*)
+          echo "halogen: HALOGEN_KV_SLOTS=$HALOGEN_KV_SLOTS is not a positive whole number (on a Loom program it is the most requests served at once)" >&2
+          exit 1 ;;
+      esac
+      ENGINE_ARGV+=("--max-sessions=$HALOGEN_KV_SLOTS")
+    fi
     [ -n "${HALOGEN_CTX:-}" ] && [ "$HALOGEN_CTX" != 262144 ] && ENGINE_ARGV+=("--ctx=$HALOGEN_CTX")
     [ -n "${HALOGEN_LOOM_PRESET:-}" ] && ENGINE_ARGV+=("--preset=$HALOGEN_LOOM_PRESET")
 
@@ -1339,7 +1346,10 @@ df2_defaults() {
          HALOGEN_DF2_AUTO_FLOOR="${HALOGEN_DF2_AUTO_FLOOR:-3.50}" HALOGEN_DF2_AUTO_RATIO="${HALOGEN_DF2_AUTO_RATIO:-1.00}" \
          HALOGEN_DF2_AUTO_W="${HALOGEN_DF2_AUTO_W:-6}" HALOGEN_DF2_AUTO_EARLY_W="${HALOGEN_DF2_AUTO_EARLY_W:-3}" \
          HALOGEN_DF2_AUTO_REST="${HALOGEN_DF2_AUTO_REST:-16}" HALOGEN_DF2_AUTO_BACKOFF="${HALOGEN_DF2_AUTO_BACKOFF:-1}" \
-         HALOGEN_DF2_AUTO_MAX_PROBES="${HALOGEN_DF2_AUTO_MAX_PROBES:-2}"
+         HALOGEN_DF2_AUTO_MAX_PROBES="${HALOGEN_DF2_AUTO_MAX_PROBES:-2}" \
+         HALOGEN_DF2_SKIP_MTP_PREFILL="${HALOGEN_DF2_SKIP_MTP_PREFILL:-1}" \
+         HALOGEN_DF2_SKIP_MTP_PREFILL_MIN="${HALOGEN_DF2_SKIP_MTP_PREFILL_MIN:-16384}"
+
 }
 
 df2_drafter() {

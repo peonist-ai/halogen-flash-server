@@ -25,7 +25,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.9
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.10
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -36,8 +36,10 @@ prints `serving the Loom program ... (flash_serve-loom)`. Nothing is downloaded,
 checkpoint takes the usual paths. The served model id is the package's own `model.id`. Set `HALOGEN_MODEL_ID` to
 answer as something else. A package with no usable id and no `HALOGEN_MODEL_ID` stops the start with a message.
 
-`HALOGEN_KV_SLOTS` sets the number of rows the program serves at once and `HALOGEN_CTX` its context length. Leave them
-unset to use the package's preset (the image's own defaults for its native engines, 4 and 262,144, are not passed to a
+`HALOGEN_KV_SLOTS`, when set, is the most requests the program serves at once. The program starts with that many rows,
+and requests past it wait in the queue under the queue timeout. Unset, the package's preset sets the rows and requests past
+them wait (with `HALOGEN_LOOM_SAMPLER=0`, Loom adds rows as requests arrive instead). `HALOGEN_CTX` sets the context
+length; unset, the package's preset sets it (the image's own default for its native engines, 262,144, is not passed to a
 Loom program). `HALOGEN_LOOM_PRESET` names one of the package's presets; unset takes the card's default. The Loom program is compiled when the server starts, so the first start takes
 longer than a halogen checkpoint's: 5 to 10 seconds for the packages above, about 25 seconds for Qwen4-35B-A3B.
 

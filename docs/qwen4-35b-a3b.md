@@ -28,7 +28,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen4-35b-a3b-ht4 \
   -v ~/halogen-models-qwen4:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.9
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.10
 ```
 
 or download them yourself into a models folder:
@@ -50,7 +50,7 @@ podman run --rm -p 8731:8731 \
   -e HALOGEN_CHECKPOINT=/models/qwen4-35b-a3b-ht4.hgn \
   -v ~/halogen-models-qwen4:/models:ro \
   -v ~/halogen-models-qwen4/tokenizer:/tokenizer:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.9
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.10
 ```
 
 The server reads the file itself to choose the engine. The lookup table, the draft head and the block drafter are found beside the

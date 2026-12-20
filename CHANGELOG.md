@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.10
+
+Qwen4-35B-A3B: faster long prompts, and the draft acceptance figure no longer reads above 100% (#332). Loom programs: the slot count setting now limits how many requests a package serves at once (extra requests wait their turn), and a package no longer stops when more requests arrive than it has rows (#334). Every other model is unchanged.
+
 ## 0.23.9
 
 Qwen4-35B-A3B: faster drafting on prose and long prompts, and a fix for an engine exit on short replies with thinking on. Every other model is unchanged.
