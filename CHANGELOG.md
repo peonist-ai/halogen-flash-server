@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.11
+
+Loom programs: the prompt cache can be kept on disk across restarts (off by default), long conversations stay cached longer beside other traffic, and packages with their own chat format are picked up without extra settings. Image support, reasoning levels and `min_p` now follow the package. Replies that mention a tool-call marker are no longer cut short, and the cache and draft counters are filled in. Every other model is unchanged.
+
 ## 0.23.10
 
 Qwen4-35B-A3B: faster long prompts, and the draft acceptance figure no longer reads above 100% (#332). Loom programs: the slot count setting now limits how many requests a package serves at once (extra requests wait their turn), and a package no longer stops when more requests arrive than it has rows (#334). Every other model is unchanged.

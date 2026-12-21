@@ -421,6 +421,7 @@ Upgrading to 0.20.5 starts a new subtree (the saved state format changed): the
 first conversations after the upgrade are read again.
 `HALOGEN_CACHE_PRUNE_OLD=1` removes them at startup and names each one with
 its size; the default keeps them so a rollback finds its cache warm.
+A Loom program and halogen's own engines each remove only their own subtrees.
 Stopping the server flushes the last turn before it exits, so give it a
 moment to stop (the bundled compose sets a 60-second stop grace period).
 
@@ -578,7 +579,7 @@ podman run --rm --name halogen -p 8731:8731 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -v ~/halogen-models:/models \
   -v ~/halogen-records:/records -e HALOGEN_RECORD_DIR=/records \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.10
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.11
 ```
 
 The startup log then says `request records ON in /records`, with the text

@@ -25,7 +25,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.10
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.11
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -45,8 +45,8 @@ longer than a halogen checkpoint's: 5 to 10 seconds for the packages above, abou
 
 `HALOGEN_LOOM_MODE` picks how the conversation is handled. Unset is right for most packages. `native` sends it
 through the package's own chat path (the package renders the prompt, thinks and calls tools). `token` keeps halogen's
-own template and tokenizer. Unset means `native` for generated packages and `token` for a package without a generator
-config.
+own template and tokenizer. Unset means `native` for a package that carries its own chat description, or whose
+tokenizer has no chat template, and `token` otherwise. The startup log says which was picked and why.
 
 ## What works on a Loom program
 
@@ -64,6 +64,18 @@ config.
 - Keeping a reply and continuing from it with `X-Halogen-Keep` and `X-Halogen-From`. A history that was edited is served
   as a plain request.
 
+## Keeping the cache across restarts
+
+Set `HALOGEN_CACHE_DIR` to a mounted folder and a Loom program's prefix cache is also saved there, so a conversation
+picks up where it was after a restart instead of being read again. It is off by default. `HALOGEN_CACHE_DISK_GIB` bounds it
+(default 64; the oldest saves go first). Saves are large, about 170 KB a token on Qwen3 4B, and restoring one briefly
+holds up other requests.
+
+Conversations with images are kept in memory only. A prompt must be longer than the preset's `prefill_capacity` to be
+saved, in memory or on disk. Each image version, package and preset keeps its own folder, so an update starts empty and
+leaves the old folder behind. `HALOGEN_CACHE_PRUNE_OLD=1` removes old ones at startup. Use it only if no other server
+shares the folder. `/cache` and `/metrics` report what the folder holds and how often it was used.
+
 ## What is refused, by name
 
 A field the package would drop silently is refused with a 400 that names the field. Examples.
@@ -73,7 +85,8 @@ A field the package would drop silently is refused with a 400 that names the fie
   `tools` serves a plain reply.
 - A reasoning effort level the package does not have.
 - `developer` messages on packages whose chat format does not take them.
-- `min_p`, penalties and `logit_bias` on a package that does not declare a sampler overlay.
+- Penalties and `logit_bias` on a package that cannot take the sampler overlay, and `min_p` on one that neither takes the
+  overlay nor declares `min_p` itself.
 - `PARK` and `RESUME` of a kept conversation (Loom has no equivalent).
 - `logprobs` and `top_logprobs`: the image starts the Loom engine without the program's logits export, which slows
   every request while it is on.
@@ -85,7 +98,7 @@ A field the package would drop silently is refused with a 400 that names the fie
   runs beside others, which is also true of Loom's own server.
 - Drafting, scheduling, the prefix cache and the context length are the package's. The halogen draft heads, the
   prompt-lookup view and the snapshot cache do not apply.
-- The prefix cache does not survive a restart.
+- The prefix cache lives in memory unless `HALOGEN_CACHE_DIR` is set (see above).
 - `/health` on a Loom program: `kv_cache` reads `loom` and `kv_pool_positions` 0 (the cache is the package's), and
   `version.match` is false (the engine is Loom's runtime, versioned on its own).
 - halogen's toolkit (`halogen verify`, `quant`, `profile`, the HGN formats) and its LoRA adapters do not apply to a Loom

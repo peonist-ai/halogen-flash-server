@@ -1,7 +1,11 @@
 {
-  "version": "0.23.10",
+  "version": "0.23.11",
   "release_date": "2026-12-20",
   "patch_notes": [
+    {
+      "version": "0.23.11",
+      "text": "Loom programs: an optional on-disk prompt cache that survives restarts, and fixes for chat format, images, reasoning levels and tool-call text. Every other model is unchanged."
+    },
     {
       "version": "0.23.10",
       "text": "Faster Qwen4-35B-A3B long prompts; Loom programs honor the slot count and no longer stop under extra load; Qwen4 draft acceptance reads correctly. Flash-Next and Qwen3.8-27B are unchanged."
