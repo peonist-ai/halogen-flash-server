@@ -25,7 +25,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.11
+  ghcr.io/peonist-ai/halogen-flash-server:0.23.12
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -61,6 +61,10 @@ tokenizer has no chat template, and `token` otherwise. The startup log says whic
   none of these controls gets the package's own reply; `HALOGEN_LOOM_SAMPLER=0` serves the package as shipped and refuses
   them by name). All eight generated packages above take it.
 - Images, as base64 data URLs, on programs with a vision component.
+- Requests that arrive together and share the start of their prompt read the shared part once. Agents that share
+  instructions or tools keep reusing them, also when the cache is full.
+- `/v1/messages/count_tokens`, `/metrics` and `/slots`. A long prompt's stream opens before the first token, with keepalive
+  comments, and a client that disconnects stops the work.
 - Keeping a reply and continuing from it with `X-Halogen-Keep` and `X-Halogen-From`. A history that was edited is served
   as a plain request.
 
@@ -99,8 +103,8 @@ A field the package would drop silently is refused with a 400 that names the fie
 - Drafting, scheduling, the prefix cache and the context length are the package's. The halogen draft heads, the
   prompt-lookup view and the snapshot cache do not apply.
 - The prefix cache lives in memory unless `HALOGEN_CACHE_DIR` is set (see above).
-- `/health` on a Loom program: `kv_cache` reads `loom` and `kv_pool_positions` 0 (the cache is the package's), and
-  `version.match` is false (the engine is Loom's runtime, versioned on its own).
+- `/health` on a Loom program: `kv_cache` reads `loom`, `kv_pool_positions` is the program's own pool, and `version.match` is
+  false (the engine is Loom's runtime, versioned on its own).
 - halogen's toolkit (`halogen verify`, `quant`, `profile`, the HGN formats) and its LoRA adapters do not apply to a Loom
   program.
 - The image carries a fixed Loom runtime. A package built for a newer Loom may not open until the image is updated.

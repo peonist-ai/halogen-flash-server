@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.12
+
+Loom programs: requests that arrive together and share a prompt now read the shared part once, and agents that share instructions or tools keep reusing them when the cache is full. Long prompts no longer look stalled to a streaming client, a client that disconnects stops the work, `/v1/messages/count_tokens` works, and `/metrics`, `/slots` and `/health` report a Loom program's requests. Every other model is unchanged.
+
 ## 0.23.11
 
 Loom programs: the prompt cache can be kept on disk across restarts (off by default), long conversations stay cached longer beside other traffic, and packages with their own chat format are picked up without extra settings. Image support, reasoning levels and `min_p` now follow the package. Replies that mention a tool-call marker are no longer cut short, and the cache and draft counters are filled in. Every other model is unchanged.
