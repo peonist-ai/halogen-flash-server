@@ -801,11 +801,39 @@ conc_mode_file_refuse() {
   exit 2
 }
 
+Q4_DRAFTER=""
+q4_drafter_check() {
+  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
+  local mode
+  mode="$(printf '%s' "${HALOGEN_DRAFTER:-}" | tr 'A-Z' 'a-z')"
+  case "$mode" in
+    "")
+      case "${HALOGEN_DF2_FILE:-}" in
+        ""|none|0) mode=mtp ;;
+        *) mode=block ;;
+      esac ;;
+    mtp) ;;
+    block|df*) mode=block ;;
+    *)
+      echo "halogen: HALOGEN_DRAFTER=${HALOGEN_DRAFTER} is not a Qwen4-35B-A3B drafter mode: use mtp (default) or block." >&2
+      exit 1 ;;
+  esac
+  Q4_DRAFTER="$mode"
+  if [ "$Q4_DRAFTER" = block ]; then
+    export HALOGEN_MTP=0
+  fi
+  return 0
+}
+
 conc_mode_auto() {
   local why=""
   if [ -n "${HALOGEN_HT_TG_DEC:-}" ] && [ "${HALOGEN_HT_TG_DEC}" != 1 ]; then why="HALOGEN_HT_TG_DEC=${HALOGEN_HT_TG_DEC} is set"; fi
   if [ -z "$why" ] && [ -n "${HALOGEN_TICK_TG:-}" ] && [ "${HALOGEN_TICK_TG}" != 1 ]; then why="HALOGEN_TICK_TG=${HALOGEN_TICK_TG} is set"; fi
-  if [ -z "$why" ]; then case "${HALOGEN_MTP:-1}" in 0*) why="HALOGEN_MTP=${HALOGEN_MTP} turns drafting off" ;; esac; fi
+  if [ -z "$why" ]; then
+    if [ "${Q4_DRAFTER:-}" != block ]; then
+      case "${HALOGEN_MTP:-1}" in 0*) why="HALOGEN_MTP=${HALOGEN_MTP} turns drafting off" ;; esac
+    fi
+  fi
   if [ -z "$why" ]; then case "${HALOGEN_CHECKPOINT:-}" in
     *.gguf|*/qwen38-flash-next-w4b.hgn) why="$(basename "$HALOGEN_CHECKPOINT") is not in this server's current format" ;; esac; fi
 
@@ -837,13 +865,15 @@ conc_mode_check() {
     echo "  Unset it, or unset HALOGEN_CONC_MODE to keep it. Not starting." >&2
     exit 2
   fi
-  case "${HALOGEN_MTP:-1}" in 0*)
-    echo "halogen: HALOGEN_CONC_MODE=1 cannot be combined with HALOGEN_MTP=${HALOGEN_MTP}." >&2
-    echo "  The concurrency mode is requests drafting together, and HALOGEN_MTP=${HALOGEN_MTP} turns drafting off: the server would" >&2
-    echo "  draft nothing, run one request alone slower than the default mode does, and gain only from 9 requests at once." >&2
-    echo "  Unset HALOGEN_MTP, or unset HALOGEN_CONC_MODE. Not starting." >&2
-    exit 2 ;;
-  esac
+  if [ "${Q4_DRAFTER:-}" != block ]; then
+    case "${HALOGEN_MTP:-1}" in 0*)
+      echo "halogen: HALOGEN_CONC_MODE=1 cannot be combined with HALOGEN_MTP=${HALOGEN_MTP}." >&2
+      echo "  The concurrency mode is requests drafting together, and HALOGEN_MTP=${HALOGEN_MTP} turns drafting off: the server would" >&2
+      echo "  draft nothing, run one request alone slower than the default mode does, and gain only from 9 requests at once." >&2
+      echo "  Unset HALOGEN_MTP, or unset HALOGEN_CONC_MODE. Not starting." >&2
+      exit 2 ;;
+    esac
+  fi
   case "${HALOGEN_CHECKPOINT:-}" in
     *.gguf|*/qwen38-flash-next-w4b.hgn) conc_mode_file_refuse "$HALOGEN_CHECKPOINT" ;;
   esac
@@ -897,7 +927,9 @@ q4_prefill_defaults() {
   export HALOGEN_ATTN_QS_UNION_V2="${HALOGEN_ATTN_QS_UNION_V2:-5}" \
          HALOGEN_ATTN_QS_UNION_V2_MIN_KV="${HALOGEN_ATTN_QS_UNION_V2_MIN_KV:-32769}" \
          HALOGEN_IX_RADIX="${HALOGEN_IX_RADIX:-1}" HALOGEN_IX_TM_MIN_BLK="${HALOGEN_IX_TM_MIN_BLK:-16384}" \
-         HALOGEN_LAST_LAYER_PRUNE="${HALOGEN_LAST_LAYER_PRUNE:-2}" HALOGEN_MATMUL_NEAR="${HALOGEN_MATMUL_NEAR:-1}"
+         HALOGEN_LAST_LAYER_PRUNE="${HALOGEN_LAST_LAYER_PRUNE:-2}" HALOGEN_MATMUL_NEAR="${HALOGEN_MATMUL_NEAR:-1}" \
+         HALOGEN_THIN_MIXED_PAD="${HALOGEN_THIN_MIXED_PAD:-128}" HALOGEN_THIN_GATED_PAD="${HALOGEN_THIN_GATED_PAD:-128}" \
+         HALOGEN_HT_DOUT_Q8="${HALOGEN_HT_DOUT_Q8:-1}" HALOGEN_HC_NO_HN="${HALOGEN_HC_NO_HN:-1}"
   return 0
 }
 conc_mode_defaults() {
@@ -908,7 +940,20 @@ conc_mode_defaults() {
 
   if [ "$cur" = 1 ]; then
     if [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
-      export HALOGEN_NGRAM_DEC_EARLY="${HALOGEN_NGRAM_DEC_EARLY:-5}"
+
+      local swap_segs=8
+      case "${ENG_SLOTS:-}" in ''|*[!0-9]*) ;; *) [ "$ENG_SLOTS" -gt 8 ] && swap_segs=$ENG_SLOTS; [ "$swap_segs" -gt 32 ] && swap_segs=32 ;; esac
+      export HALOGEN_NGRAM_DEC_EARLY="${HALOGEN_NGRAM_DEC_EARLY:-5}" \
+             HALOGEN_HT_INT="${HALOGEN_HT_INT:-3}" HALOGEN_HT_TG_RING="${HALOGEN_HT_TG_RING:-1}" \
+             HALOGEN_WIDE_PASS="${HALOGEN_WIDE_PASS:-1307967}" HALOGEN_HT_WIDE_TILE="${HALOGEN_HT_WIDE_TILE:-2}" \
+             HALOGEN_HT_DN889="${HALOGEN_HT_DN889:-7}" HALOGEN_HC_SN_DEC="${HALOGEN_HC_SN_DEC:-2}" \
+             HALOGEN_WP_TM4_ROWS="${HALOGEN_WP_TM4_ROWS:-17}" HALOGEN_HT_W917="${HALOGEN_HT_W917:-4047}" \
+             HALOGEN_HT_GU917="${HALOGEN_HT_GU917:-1}" HALOGEN_DN_SWAP_SEGS="${HALOGEN_DN_SWAP_SEGS:-$swap_segs}" \
+             HALOGEN_WP_TM8_ROWS="${HALOGEN_WP_TM8_ROWS:-32}" HALOGEN_HC_KS="${HALOGEN_HC_KS:-4}" \
+             HALOGEN_HT_MOE_WMMA="${HALOGEN_HT_MOE_WMMA:-4}" HALOGEN_WP_ROUTE_WMMA="${HALOGEN_WP_ROUTE_WMMA:-2}" \
+             HALOGEN_HC_MU="${HALOGEN_HC_MU:-11}" HALOGEN_ATTN_W917="${HALOGEN_ATTN_W917:-4}" \
+             HALOGEN_DN_REPLAY_BATCH="${HALOGEN_DN_REPLAY_BATCH:-1}" HALOGEN_FORCED_SPEC="${HALOGEN_FORCED_SPEC:-1}" \
+             HALOGEN_SAMPLED_GUMBEL="${HALOGEN_SAMPLED_GUMBEL:-1}" HALOGEN_PLD_SAMPLED="${HALOGEN_PLD_SAMPLED:-1}"
     else
       export HALOGEN_NGRAM_DEC_EARLY="${HALOGEN_NGRAM_DEC_EARLY:-1}"
     fi
@@ -924,24 +969,11 @@ conc_mode_defaults() {
          HALOGEN_JHEAD_LAST_ROW="${HALOGEN_JHEAD_LAST_ROW:-1}" HALOGEN_HT_INT="${HALOGEN_HT_INT:-$int}"
 
   if [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ]; then
-    export HALOGEN_WIDE_PASS="${HALOGEN_WIDE_PASS:-1307967}" HALOGEN_HT_WIDE_TILE="${HALOGEN_HT_WIDE_TILE:-2}" \
-           HALOGEN_HT_DN889="${HALOGEN_HT_DN889:-3}"
-
-    export HALOGEN_WIDE_DRAFT="${HALOGEN_WIDE_DRAFT:-127}"
-
-    export HALOGEN_HC_SN_DEC="${HALOGEN_HC_SN_DEC:-2}"
-
-    export HALOGEN_WP_TM4_ROWS="${HALOGEN_WP_TM4_ROWS:-17}" HALOGEN_HT_W917="${HALOGEN_HT_W917:-463}"
-
-    export HALOGEN_HT_GU917="${HALOGEN_HT_GU917:-1}" HALOGEN_DN_SWAP_SEGS="${HALOGEN_DN_SWAP_SEGS:-8}" \
-           HALOGEN_WD_HEADS="${HALOGEN_WD_HEADS:-56832}"
-
-    export HALOGEN_WP_TM8_ROWS="${HALOGEN_WP_TM8_ROWS:-32}" HALOGEN_HC_KS="${HALOGEN_HC_KS:-4}" \
-           HALOGEN_DN_REPLAY_BATCH="${HALOGEN_DN_REPLAY_BATCH:-1}" HALOGEN_FORCED_SPEC="${HALOGEN_FORCED_SPEC:-1}" \
-           HALOGEN_SAMPLED_GUMBEL="${HALOGEN_SAMPLED_GUMBEL:-1}" HALOGEN_WD_MAXLEN="${HALOGEN_WD_MAXLEN:-4}" \
-           HALOGEN_CONC_PROD="${HALOGEN_CONC_PROD:-0.10}"
-
-    export HALOGEN_WD_SERVE="${HALOGEN_WD_SERVE:-64}"
+    export HALOGEN_WIDE_DRAFT="${HALOGEN_WIDE_DRAFT:-127}" \
+           HALOGEN_WD_HEADS="${HALOGEN_WD_HEADS:-56832}" \
+           HALOGEN_WD_MAXLEN="${HALOGEN_WD_MAXLEN:-4}" \
+           HALOGEN_CONC_PROD="${HALOGEN_CONC_PROD:-0.10}" \
+           HALOGEN_WD_SERVE="${HALOGEN_WD_SERVE:-64}"
   fi
 
   case "${ENGINE_GEOM:-flash_next}" in flash_next|qwen4a3) export HALOGEN_PLD_SAMPLED="${HALOGEN_PLD_SAMPLED:-1}" ;; esac
@@ -1118,6 +1150,7 @@ need_ckpt() {
   host_preflight || {
     echo "halogen: this container cannot run the server as started; nothing was downloaded or loaded." >&2
     exit 1; }
+  q4_drafter_check
   conc_mode_check
   maybe_download
   engine_for_checkpoint "$HALOGEN_CHECKPOINT"
@@ -1336,44 +1369,52 @@ drafter_head() {
 }
 
 df2_defaults() {
-  export HALOGEN_DF2_SWEEP16="${HALOGEN_DF2_SWEEP16:-1}" HALOGEN_DF2_SHORTLIST="${HALOGEN_DF2_SHORTLIST:-auto}" \
-         HALOGEN_DF2_OOV_CD="${HALOGEN_DF2_OOV_CD:-0}" HALOGEN_DF2_FAST_Q4="${HALOGEN_DF2_FAST_Q4:-1}" \
-         HALOGEN_DF2_SWEEP16_OPT="${HALOGEN_DF2_SWEEP16_OPT:-1}" HALOGEN_DN_RR_FORM="${HALOGEN_DN_RR_FORM:-3}" \
-         HALOGEN_HT_GRP4_ROWS="${HALOGEN_HT_GRP4_ROWS:-6}" HALOGEN_DF2_AUTO="${HALOGEN_DF2_AUTO:-1}" \
-         HALOGEN_DF2_LAZY_INGEST="${HALOGEN_DF2_LAZY_INGEST:-1}" HALOGEN_DF2_V2_KV="${HALOGEN_DF2_V2_KV:-1}" \
-         HALOGEN_DF2_AUTO_V2_FIRST="${HALOGEN_DF2_AUTO_V2_FIRST:-1}" HALOGEN_DF2_AUTO_V2_W="${HALOGEN_DF2_AUTO_V2_W:-4}" \
-         HALOGEN_DF2_AUTO_PROMOTE="${HALOGEN_DF2_AUTO_PROMOTE:-3.50}" HALOGEN_DF2_AUTO_RETIRE="${HALOGEN_DF2_AUTO_RETIRE:-24}" \
-         HALOGEN_DF2_AUTO_FLOOR="${HALOGEN_DF2_AUTO_FLOOR:-3.50}" HALOGEN_DF2_AUTO_RATIO="${HALOGEN_DF2_AUTO_RATIO:-1.00}" \
-         HALOGEN_DF2_AUTO_W="${HALOGEN_DF2_AUTO_W:-6}" HALOGEN_DF2_AUTO_EARLY_W="${HALOGEN_DF2_AUTO_EARLY_W:-3}" \
-         HALOGEN_DF2_AUTO_REST="${HALOGEN_DF2_AUTO_REST:-16}" HALOGEN_DF2_AUTO_BACKOFF="${HALOGEN_DF2_AUTO_BACKOFF:-1}" \
-         HALOGEN_DF2_AUTO_MAX_PROBES="${HALOGEN_DF2_AUTO_MAX_PROBES:-2}" \
-         HALOGEN_DF2_SKIP_MTP_PREFILL="${HALOGEN_DF2_SKIP_MTP_PREFILL:-1}" \
-         HALOGEN_DF2_SKIP_MTP_PREFILL_MIN="${HALOGEN_DF2_SKIP_MTP_PREFILL_MIN:-16384}"
-
+  export HALOGEN_DF2_SWEEP16="${HALOGEN_DF2_SWEEP16:-1}" \
+         HALOGEN_DF2_SHORTLIST="${HALOGEN_DF2_SHORTLIST:-auto}" \
+         HALOGEN_DF2_OOV_CD="${HALOGEN_DF2_OOV_CD:-0}" \
+         HALOGEN_DF2_FAST_Q4="${HALOGEN_DF2_FAST_Q4:-1}" \
+         HALOGEN_DF2_SWEEP16_OPT="${HALOGEN_DF2_SWEEP16_OPT:-1}" \
+         HALOGEN_DN_RR_FORM="${HALOGEN_DN_RR_FORM:-3}" \
+         HALOGEN_HT_GRP4_ROWS="${HALOGEN_HT_GRP4_ROWS:-6}" \
+         HALOGEN_WD_MAXLEN="${HALOGEN_WD_MAXLEN:-8}"
 }
 
 df2_drafter() {
   [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
-  [ "${HALOGEN_MTP:-1}" = "0" ] && return 0
+  q4_drafter_check
+  if [ "$Q4_DRAFTER" != block ]; then
+    case "${HALOGEN_DF2_FILE:-}" in
+      ""|none|0) unset HALOGEN_DF2_FILE ;;
+      *) echo "halogen: HALOGEN_DRAFTER=mtp: ignoring HALOGEN_DF2_FILE=${HALOGEN_DF2_FILE}" >&2
+         unset HALOGEN_DF2_FILE ;;
+    esac
+    return 0
+  fi
   case "${HALOGEN_DF2_FILE:-}" in
-    none|0) unset HALOGEN_DF2_FILE; echo "halogen: the block drafter is off (HALOGEN_DF2_FILE=none)"; return 0 ;;
+    none|0)
+      echo "halogen: HALOGEN_DRAFTER=block cannot be combined with HALOGEN_DF2_FILE=${HALOGEN_DF2_FILE}." >&2
+      exit 1 ;;
     "") ;;
     *) [ -f "$HALOGEN_DF2_FILE" ] || { echo "halogen: HALOGEN_DF2_FILE=$HALOGEN_DF2_FILE does not exist." >&2; exit 1; }
        df2_defaults
-       echo "halogen: block drafter $(basename "$HALOGEN_DF2_FILE") (HALOGEN_DF2_FILE)"; return 0 ;;
+       echo "halogen: drafter block (HALOGEN_MTP=0): block drafter $(basename "$HALOGEN_DF2_FILE") (HALOGEN_DF2_FILE)"; return 0 ;;
   esac
-  case "$(hgn_model_id "${DELTA_BASE:-$HALOGEN_CHECKPOINT}")" in qwen4-35b-a3b*) ;; *) return 0 ;; esac
+  case "$(hgn_model_id "${DELTA_BASE:-$HALOGEN_CHECKPOINT}")" in qwen4-35b-a3b*) ;; *)
+    echo "halogen: HALOGEN_DRAFTER=block applies to Qwen4-35B-A3B checkpoints only." >&2
+    exit 1 ;;
+  esac
   local dir f; dir="$(dirname "$HALOGEN_CHECKPOINT")"; f="$dir/$Q4_DF2_NAME"
   if [ ! -f "$f" ] && [ -n "${HALOGEN_DOWNLOAD:-}" ] && [ -w "$dir" ] && download_room_check "$dir" "$Q4_DF2_BYTES"; then
     echo "halogen: fetching the block drafter $Q4_DF2_NAME from $HALOGEN_DOWNLOAD ($(awk -v b="$Q4_DF2_BYTES" 'BEGIN{printf "%.1f GiB", b/1073741824}'))"
     HF_HUB_OFFLINE=0 "${_hg_hf:-hf}" download "$HALOGEN_DOWNLOAD" "$Q4_DF2_NAME" --local-dir "$dir" > /dev/null 2>&1 \
-      || echo "halogen: the block drafter was not fetched; the draft head drafts alone." >&2
+      || echo "halogen: the block drafter $Q4_DF2_NAME was not fetched." >&2
   fi
   if [ -f "$f" ] && [ "$(head -c 4 "$f" 2>/dev/null)" = "HGN1" ]; then
     export HALOGEN_DF2_FILE="$f"; df2_defaults
-    echo "halogen: block drafter $Q4_DF2_NAME (HALOGEN_DF2_FILE=none turns it off)"
+    echo "halogen: drafter block (HALOGEN_MTP=0): block drafter $Q4_DF2_NAME (HALOGEN_DRAFTER=mtp restores MTP v2)"
   else
-    echo "halogen: block drafter: none ($Q4_DF2_NAME is not in $dir: put it there from $Q4_DRAFTER_REPO to draft with it)"
+    echo "halogen: HALOGEN_DRAFTER=block requested, but $Q4_DF2_NAME is not in $dir (put it there from $Q4_DRAFTER_REPO, or set HALOGEN_DF2_FILE=/path/to/file)." >&2
+    exit 1
   fi
 }
 

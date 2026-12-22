@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.13
+
+Faster prefill and decode for Qwen4-35B-A3B. Its draft head now drafts alone by default; set `HALOGEN_DRAFTER=block` to draft with the block drafter instead. Every other model is unchanged.
+
 ## 0.23.12
 
 Loom programs: requests that arrive together and share a prompt now read the shared part once, and agents that share instructions or tools keep reusing them when the cache is full. Long prompts no longer look stalled to a streaming client, a client that disconnects stops the work, `/v1/messages/count_tokens` works, and `/metrics`, `/slots` and `/health` report a Loom program's requests. Every other model is unchanged.

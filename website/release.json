@@ -1,7 +1,11 @@
 {
-  "version": "0.23.12",
-  "release_date": "2026-12-21",
+  "version": "0.23.13",
+  "release_date": "2026-12-22",
   "patch_notes": [
+    {
+      "version": "0.23.13",
+      "text": "Qwen4-35B-A3B: faster prefill and decode. Every other model is unchanged."
+    },
     {
       "version": "0.23.12",
       "text": "Loom programs: requests that share a prompt read it once, long prompts keep streaming clients connected, and metrics are filled in. Every other model is unchanged."
