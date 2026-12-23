@@ -1,7 +1,15 @@
 {
-  "version": "0.23.13",
-  "release_date": "2026-12-22",
+  "version": "0.24.1",
+  "release_date": "2026-12-23",
   "patch_notes": [
+    {
+      "version": "0.24.1",
+      "text": "Loom programs: packages that failed to start with a slot count set now start, and a likely cause of engine exits under load is fixed. Every other model is unchanged."
+    },
+    {
+      "version": "0.24.0",
+      "text": "A 5-bit Qwen4-35B-A3B checkpoint, closer to the original model, and a newly trained block drafter. Every other model is unchanged."
+    },
     {
       "version": "0.23.13",
       "text": "Qwen4-35B-A3B: faster prefill and decode. Every other model is unchanged."

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.1
+
+Loom programs: some packages failed to start when a slot count was set; they now start (#339). A likely cause of the engine exiting under load is fixed (#337). When memory runs short, requests wait instead of ending the engine. Every other model is unchanged.
+
 ## 0.24.0
 
 Qwen4-35B-A3B has a second checkpoint, in 5 bits a weight, that stays closer to the original model ([peonist-ai/halogen-qwen4-35b-a3b-ht5](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht5)), and a block drafter trained for it, which drafts by default on the 5-bit checkpoint (`HALOGEN_DRAFTER=mtp` uses the draft head instead; the 4-bit checkpoint keeps the draft head by default). Against the original BF16 model, the 5-bit checkpoint's KL divergence is 0.035 and it picks the same top token 92.3% of the time. The 4-bit checkpoint reads longer prompts a little faster. Every other model is unchanged.

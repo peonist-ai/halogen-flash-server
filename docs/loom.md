@@ -25,7 +25,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.24.0
+  ghcr.io/peonist-ai/halogen-flash-server:0.24.1
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -37,8 +37,9 @@ checkpoint takes the usual paths. The served model id is the package's own `mode
 answer as something else. A package with no usable id and no `HALOGEN_MODEL_ID` stops the start with a message.
 
 `HALOGEN_KV_SLOTS`, when set, is the most requests the program serves at once. The program starts with that many rows,
-and requests past it wait in the queue under the queue timeout. Unset, the package's preset sets the rows and requests past
-them wait (with `HALOGEN_LOOM_SAMPLER=0`, Loom adds rows as requests arrive instead). `HALOGEN_CTX` sets the context
+and requests past it wait in the queue under the queue timeout. Unset, the package's preset sets the rows, and requests past
+them wait. A package that cannot take halogen's sampler overlay (or `HALOGEN_LOOM_SAMPLER=0`) adds rows as requests arrive
+instead; the startup log's `sessions` says which. `HALOGEN_CTX` sets the context
 length; unset, the package's preset sets it (the image's own default for its native engines, 262,144, is not passed to a
 Loom program). `HALOGEN_LOOM_PRESET` names one of the package's presets; unset takes the card's default. The Loom program is compiled when the server starts, so the first start takes
 longer than a halogen checkpoint's: 5 to 10 seconds for the packages above, about 25 seconds for Qwen4-35B-A3B.
@@ -47,6 +48,8 @@ longer than a halogen checkpoint's: 5 to 10 seconds for the packages above, abou
 through the package's own chat path (the package renders the prompt, thinks and calls tools). `token` keeps halogen's
 own template and tokenizer. Unset means `native` for a package that carries its own chat description, or whose
 tokenizer has no chat template, and `token` otherwise. The startup log says which was picked and why.
+`native` needs at least two slots: with `HALOGEN_KV_SLOTS=1`, or a preset with one row, every chat request is refused with a
+400.
 
 ## What works on a Loom program
 
@@ -91,7 +94,6 @@ A field the package would drop silently is refused with a 400 that names the fie
 - `developer` messages on packages whose chat format does not take them.
 - Penalties and `logit_bias` on a package that cannot take the sampler overlay, and `min_p` on one that neither takes the
   overlay nor declares `min_p` itself.
-- `PARK` and `RESUME` of a kept conversation (Loom has no equivalent).
 - `logprobs` and `top_logprobs`: the image starts the Loom engine without the program's logits export, which slows
   every request while it is on.
 - Images that are not base64 data URLs.
@@ -107,4 +109,7 @@ A field the package would drop silently is refused with a 400 that names the fie
   false (the engine is Loom's runtime, versioned on its own).
 - halogen's toolkit (`halogen verify`, `quant`, `profile`, the HGN formats) and its LoRA adapters do not apply to a Loom
   program.
+- When a client drops in the middle of a reply, the reply is stopped, not paused for the client's retry
+  (`HALOGEN_RETRY_GRACE_S` has no effect on a Loom program). Keeping a finished reply with `X-Halogen-Keep` is separate and
+  works.
 - The image carries a fixed Loom runtime. A package built for a newer Loom may not open until the image is updated.
