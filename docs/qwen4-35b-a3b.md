@@ -7,16 +7,26 @@ models are unchanged.
 The model id is `halogen-qwen4-35b-a3b`. It reads images since 0.22.2 (see Images below). Numbers are on
 the [Measured](performance.md) page.
 
+## Two checkpoints: 4-bit and 5-bit
+
+| | repository | checkpoint | |
+|---|---|---|---|
+| 4-bit | [halogen-qwen4-35b-a3b-ht4](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4) | 18.4 GB | the smaller one |
+| 5-bit | [halogen-qwen4-35b-a3b-ht5](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht5) | 23.4 GB | closer to the original model; halogen 0.24.0 and later |
+
+Each repository is complete on its own. The commands below use the 4-bit one; for the 5-bit one, write `ht5` for `ht4` in
+the repository and the checkpoint's name. The lookup table is the same file in both and keeps its `ht4` name. With both
+checkpoints in one folder and no `HALOGEN_CHECKPOINT`, the server serves the 4-bit one.
+
 ## Getting the files
 
-The weights are in [peonist-ai/halogen-qwen4-35b-a3b-ht4](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4):
 
 | file | size | what it is |
 |---|---|---|
-| `qwen4-35b-a3b-ht4.hgn` | 18.4 GB | the checkpoint, 4 bits a weight |
+| `qwen4-35b-a3b-ht4.hgn` | 18.4 GB | the checkpoint, 4 bits a weight (`qwen4-35b-a3b-ht5.hgn`, 23.4 GB, in the 5-bit repository) |
 | `qwen4-35b-a3b-ht4-ngram.hgn` | 20.5 GB | the lookup table the model reads at layer 1 |
 | `qwen4-35b-a3b-drafter-v2.hgn` | 510 MB | the trained draft head for speculative decoding (0.22.4 and later; 0.22.0 to 0.22.3 use `qwen4-35b-a3b-drafter-v1.hgn`, 56 MB) |
-| `qwen4-35b-a3b-dflash2-mixed.hgn` | 305 MB | the block drafter (0.23.6 and later; optional). Since 0.23.13 the draft head drafts alone by default and `HALOGEN_DRAFTER=block` drafts with this file instead; 0.23.6 to 0.23.12 used both together. Derived from RadixArk/Qwen4-35B-A3B-Dflash2 (Apache-2.0, its license is in the repo), packed to 4 and 8 bits a weight |
+| `qwen4-35b-a3b-dflash2-ht5-mixed.hgn` | 305 MB | the block drafter, trained further by us for this model (0.24.0 and later; optional). `qwen4-35b-a3b-dflash2-mixed.hgn` is the earlier one (0.23.6 and later), used where only it is present. It drafts by default on the 5-bit checkpoint (`HALOGEN_DRAFTER=mtp` uses the draft head instead). On the 4-bit checkpoint the draft head drafts by default since 0.23.13, and `HALOGEN_DRAFTER=block` drafts with this file; 0.23.6 to 0.23.12 used both together. Derived from RadixArk/Qwen4-35B-A3B-Dflash2 (Apache-2.0, its license is in the repo), packed to 4 and 8 bits a weight |
 | `qwen4-35b-a3b-vision.hgn` | 893 MB | optional: the vision tower, for images (0.22.2 and later) |
 | `tokenizer/` | | the upstream's tokenizer folder, byte for byte |
 
@@ -28,7 +38,7 @@ podman run --rm -p 8731:8731 \
   --ipc=host --ulimit memlock=-1:-1 \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen4-35b-a3b-ht4 \
   -v ~/halogen-models-qwen4:/models \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.13
+  ghcr.io/peonist-ai/halogen-flash-server:0.24.0
 ```
 
 or download them yourself into a models folder:
@@ -50,11 +60,11 @@ podman run --rm -p 8731:8731 \
   -e HALOGEN_CHECKPOINT=/models/qwen4-35b-a3b-ht4.hgn \
   -v ~/halogen-models-qwen4:/models:ro \
   -v ~/halogen-models-qwen4/tokenizer:/tokenizer:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.23.13
+  ghcr.io/peonist-ai/halogen-flash-server:0.24.0
 ```
 
-The server reads the file itself to choose the engine. The lookup table and the draft head are found beside the
-checkpoint, with no setting (`HALOGEN_DRAFTER=block` drafts with the block drafter instead of the head). On Docker, replace `--group-add keep-groups` with `--group-add video --group-add render`.
+The server reads the file itself to choose the engine. The lookup table and the drafter are found beside the
+checkpoint, with no setting (which drafter each checkpoint uses is in the table above). On Docker, replace `--group-add keep-groups` with `--group-add video --group-add render`.
 
 ## The tokenizer
 
@@ -135,7 +145,7 @@ its conditions are on the [Measured](performance.md) page.
 
 ## Memory
 
-At the defaults (a 262,144-token context and eight slots) the server pins about 17 GiB of weights and sets aside about
+At the defaults (a 262,144-token context and eight slots) the server pins about 17 GiB of weights (about 22 GiB with the 5-bit checkpoint) and sets aside about
 25 GiB for the KV pool and its working memory. The lookup table is read from disk through the file cache and is never
 resident: plan on up to 20.5 GB of file cache for it, on top. `HALOGEN_CTX` and `HALOGEN_KV_SLOTS` (see
 [Configuration](configuration.md)) change the pool.

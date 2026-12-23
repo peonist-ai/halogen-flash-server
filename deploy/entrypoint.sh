@@ -67,6 +67,10 @@ default_checkpoint() {
   elif [ ! -f "$1/qwen38-flash-next-v2.hgn" ] && [ -f "$1/qwen4-35b-a3b-ht4.hgn" ]; then
 
     echo "$1/qwen4-35b-a3b-ht4.hgn"
+  elif [ ! -f "$1/qwen38-flash-next-v2.hgn" ] && [ -f "$1/qwen4-35b-a3b-ht5.hgn" ]; then
+    echo "$1/qwen4-35b-a3b-ht5.hgn"
+  elif [ ! -f "$1/qwen38-flash-next-v2.hgn" ] && case "${HALOGEN_DOWNLOAD:-}" in *qwen4*ht5*|*Qwen4*ht5*) true ;; *) false ;; esac; then
+    echo "$1/qwen4-35b-a3b-ht5.hgn"
   elif [ ! -f "$1/qwen38-flash-next-v2.hgn" ] && case "${HALOGEN_DOWNLOAD:-}" in *qwen4*|*Qwen4*) true ;; *) false ;; esac; then
     echo "$1/qwen4-35b-a3b-ht4.hgn"
   else
@@ -95,7 +99,7 @@ engine_refuse() {
   echo "  this image serves Qwen3.8-Flash-Next (qwen38-flash-next-v2.hgn and its other published files) and Qwen3.8-27B" >&2
   echo "  (qwen38-27b-ht4.hgn, from peonist-ai/halogen-qwen3.8-27b-ht4); name one with -e HALOGEN_CHECKPOINT=/models/<file>" >&2
   case " ${HALOGEN_IMAGE_ENGINES:-} " in *" qwen4a3 "*)
-    echo "  It serves Qwen4-35B-A3B too (qwen4-35b-a3b-ht4.hgn, with its lookup table qwen4-35b-a3b-ht4-ngram.hgn beside it)." >&2 ;; esac
+    echo "  It serves Qwen4-35B-A3B too (qwen4-35b-a3b-ht4.hgn or qwen4-35b-a3b-ht5.hgn, with the lookup table qwen4-35b-a3b-ht4-ngram.hgn beside it)." >&2 ;; esac
   exit 1
 }
 
@@ -120,7 +124,7 @@ engine_for_checkpoint() {
       case "$f" in *.gguf) id="a GGUF" ;; *) if [ -f "$f" ]; then id="$(hgn_model_id "$f")"; fi ;; esac
       case "$id" in ""|qwen4-35b-a3b*) ;; *)
         if [ "${ENGINE_SOFT:-0}" != 1 ]; then
-          echo "halogen: $(basename "$f") is not a Qwen4-35B-A3B checkpoint (it is $id); this build serves qwen4-35b-a3b-ht4.hgn only." >&2
+          echo "halogen: $(basename "$f") is not a Qwen4-35B-A3B checkpoint (it is $id); this build serves qwen4-35b-a3b-ht4.hgn and qwen4-35b-a3b-ht5.hgn only." >&2
           exit 1
         fi ;; esac
     fi
@@ -290,7 +294,7 @@ kv_budget_note() {
   free_gib=$(awk '/^MemFree/{printf "%.1f", $2/1048576}' "$mi" 2>/dev/null || echo "")
 
   local wt="68 GiB" w_gib=68 ft=""
-  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] && { wt="19 GiB"; w_gib=19; }
+  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] && { wt="19 GiB"; w_gib=19; case "$HALOGEN_CHECKPOINT" in *-ht5.hgn) wt="23 GiB"; w_gib=23 ;; esac; }
   if ckpt_facts; then
     wt="${CK_RES_GIB} GiB (read from the checkpoint)"; w_gib=$CK_RES_GIB
   elif is_gguf; then
@@ -750,7 +754,8 @@ Q4_DRAFTER_BYTES=510166272
 Q4_DRAFTER_PREV="qwen4-35b-a3b-drafter-v1.hgn"
 Q4_DRAFTER_REPO="peonist-ai/halogen-qwen4-35b-a3b-ht4"
 
-Q4_DF2_NAME="qwen4-35b-a3b-dflash2-mixed.hgn"
+Q4_DF2_NAME="qwen4-35b-a3b-dflash2-ht5-mixed.hgn"
+Q4_DF2_PREV="qwen4-35b-a3b-dflash2-mixed.hgn"
 Q4_DF2_BYTES=304629120
 check_ngram_table() {
   [ "${ENGINE_GEOM:-flash_next}" = dense27 ] && return 0
@@ -815,7 +820,7 @@ q4_drafter_check() {
     mtp) ;;
     block|df*) mode=block ;;
     *)
-      echo "halogen: HALOGEN_DRAFTER=${HALOGEN_DRAFTER} is not a Qwen4-35B-A3B drafter mode: use mtp (default) or block." >&2
+      echo "halogen: HALOGEN_DRAFTER=${HALOGEN_DRAFTER} is not a Qwen4-35B-A3B drafter mode: use mtp (the default on the 4-bit checkpoint) or block (the default on the 5-bit one)." >&2
       exit 1 ;;
   esac
   Q4_DRAFTER="$mode"
@@ -1167,6 +1172,7 @@ need_ckpt() {
     echo "  mount it:  -v /path/to/models:/models:ro" >&2
     echo "  or point:  -e HALOGEN_CHECKPOINT=/models/<file>.hgn (or any shard of a GGUF)" >&2
     exit 1; }
+  is_gguf || q4_drafter_default
   is_gguf || drafter_head
   is_gguf || df2_drafter
   if is_gguf; then check_gguf; else check_sidecar; fi
@@ -1379,6 +1385,32 @@ df2_defaults() {
          HALOGEN_WD_MAXLEN="${HALOGEN_WD_MAXLEN:-8}"
 }
 
+Q4_DF2_FOUND=""
+q4_df2_find() {
+  local dir f; dir="$(dirname "$HALOGEN_CHECKPOINT")"; f="$dir/$Q4_DF2_NAME"
+  if [ ! -f "$f" ] && [ -n "${HALOGEN_DOWNLOAD:-}" ] && [ -w "$dir" ] && download_room_check "$dir" "$Q4_DF2_BYTES"; then
+    echo "halogen: fetching the block drafter $Q4_DF2_NAME from $HALOGEN_DOWNLOAD ($(awk -v b="$Q4_DF2_BYTES" 'BEGIN{printf "%.1f GiB", b/1073741824}'))"
+    HF_HUB_OFFLINE=0 "${_hg_hf:-hf}" download "$HALOGEN_DOWNLOAD" "$Q4_DF2_NAME" --local-dir "$dir" > /dev/null 2>&1 \
+      || echo "halogen: the block drafter $Q4_DF2_NAME was not fetched." >&2
+  fi
+  if [ ! -f "$f" ] && [ -f "$dir/$Q4_DF2_PREV" ]; then f="$dir/$Q4_DF2_PREV"; fi
+  Q4_DF2_FOUND="$f"
+}
+
+q4_drafter_default() {
+  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
+  [ -z "${HALOGEN_DRAFTER:-}${HALOGEN_DF2_FILE:-}${HALOGEN_CK_OVERLAY:-}" ] || return 0
+  case "${HALOGEN_MTP:-1}" in 0*) return 0 ;; esac
+  case "$(hgn_model_id "${DELTA_BASE:-$HALOGEN_CHECKPOINT}")" in qwen4-35b-a3b-ht5*) ;; *) return 0 ;; esac
+  q4_df2_find
+  if [ "$(basename "$Q4_DF2_FOUND")" = "$Q4_DF2_NAME" ] && [ "$(head -c 4 "$Q4_DF2_FOUND" 2>/dev/null)" = "HGN1" ]; then
+    export HALOGEN_DRAFTER=block; q4_drafter_check
+  else
+    echo "halogen: this checkpoint drafts with the block drafter by default, and $Q4_DF2_NAME is not beside it: the draft head drafts instead." >&2
+  fi
+  return 0
+}
+
 df2_drafter() {
   [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] || return 0
   q4_drafter_check
@@ -1403,15 +1435,10 @@ df2_drafter() {
     echo "halogen: HALOGEN_DRAFTER=block applies to Qwen4-35B-A3B checkpoints only." >&2
     exit 1 ;;
   esac
-  local dir f; dir="$(dirname "$HALOGEN_CHECKPOINT")"; f="$dir/$Q4_DF2_NAME"
-  if [ ! -f "$f" ] && [ -n "${HALOGEN_DOWNLOAD:-}" ] && [ -w "$dir" ] && download_room_check "$dir" "$Q4_DF2_BYTES"; then
-    echo "halogen: fetching the block drafter $Q4_DF2_NAME from $HALOGEN_DOWNLOAD ($(awk -v b="$Q4_DF2_BYTES" 'BEGIN{printf "%.1f GiB", b/1073741824}'))"
-    HF_HUB_OFFLINE=0 "${_hg_hf:-hf}" download "$HALOGEN_DOWNLOAD" "$Q4_DF2_NAME" --local-dir "$dir" > /dev/null 2>&1 \
-      || echo "halogen: the block drafter $Q4_DF2_NAME was not fetched." >&2
-  fi
+  local dir f; q4_df2_find; dir="$(dirname "$HALOGEN_CHECKPOINT")"; f="$Q4_DF2_FOUND"
   if [ -f "$f" ] && [ "$(head -c 4 "$f" 2>/dev/null)" = "HGN1" ]; then
     export HALOGEN_DF2_FILE="$f"; df2_defaults
-    echo "halogen: drafter block (HALOGEN_MTP=0): block drafter $Q4_DF2_NAME (HALOGEN_DRAFTER=mtp restores MTP v2)"
+    echo "halogen: drafter block (HALOGEN_MTP=0): block drafter $(basename "$f") (HALOGEN_DRAFTER=mtp drafts with the draft head instead)"
   else
     echo "halogen: HALOGEN_DRAFTER=block requested, but $Q4_DF2_NAME is not in $dir (put it there from $Q4_DRAFTER_REPO, or set HALOGEN_DF2_FILE=/path/to/file)." >&2
     exit 1
@@ -1740,7 +1767,7 @@ memlock_note() {
   case "$hard" in unlimited|"?") return 0 ;; esac
 
   local w_gib=68 need_k=75000000
-  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] && { w_gib=19; need_k=22020096; }
+  [ "${ENGINE_GEOM:-flash_next}" = qwen4a3 ] && { w_gib=19; need_k=22020096; case "$HALOGEN_CHECKPOINT" in *-ht5.hgn) w_gib=23; need_k=26214400 ;; esac; }
   if ckpt_facts; then
     w_gib=$CK_RES_GIB
     need_k=$(awk -v r="$CK_RES_GIB" 'BEGIN{printf "%.0f", (r + 2) * 1048576}')
