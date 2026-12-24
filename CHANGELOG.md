@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.2
+
+Loom programs: the server's request defaults, such as `HALOGEN_REASONING_EFFORT` and `HALOGEN_TEMPERATURE`, now apply (#342), and adding an image to a chat no longer makes the whole chat be read again (#343). Packages can now take a required or named tool call, one tool call at a time, a thinking budget, and a JSON schema together with tools. A reasoning level the package lacks is served at its nearest one. JSON schemas, `logit_bias` and penalties work on more packages, including ones that check their own drafts; if such a package misbehaves after the update, `HALOGEN_LOOM_SAMPLER=0` serves it as shipped.
+
+Qwen4-35B-A3B: faster first token on prompts of about 650 to 1,300 tokens. On both Qwen MoE models, a follow-up message now resumes from the end of the last reply in cases where it used to read that reply again, most often in chats that are not in English. A GGUF of another model is refused at startup with a clear message (#324).
+
+Known issue, not new in this release: more image requests at once than the server has slots can freeze a Loom program.
+
 ## 0.24.1
 
 Loom programs: some packages failed to start when a slot count was set; they now start (#339). A likely cause of the engine exiting under load is fixed (#337). When memory runs short, requests wait instead of ending the engine. Every other model is unchanged.

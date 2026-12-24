@@ -372,17 +372,29 @@ gguf_file_type() {
   "${_hg_tools:-${ENGINE_TOOLS:-/usr/local/bin/halogen-tools}}" gguf-type "$1" 2>/dev/null || true
 }
 
-gguf_arch() {
-  local f="$1" first
+gguf_header() {
+  local f="$2" first
   first=$(printf '%s' "$f" | sed 's/-[0-9]\{5\}-of-\([0-9]\{5\}\)\.gguf$/-00001-of-\1.gguf/')
   [ -f "$first" ] && f="$first"
-  "${_hg_tools:-${ENGINE_TOOLS:-/usr/local/bin/halogen-tools}}" gguf-arch "$f" 2>/dev/null || true
+  local tools="${_hg_tools:-${ENGINE_TOOLS:-/usr/local/bin/halogen-tools}}"
+
+  if [ "$1" = gguf-geom ] && [ -x "${_hg_tools_geom:-/usr/local/bin/halogen-tools-qwen4a3}" ]; then tools="${_hg_tools_geom:-/usr/local/bin/halogen-tools-qwen4a3}"; fi
+  "$tools" "$1" "$f" 2>/dev/null || true
 }
+
 gguf_flash_only() {
-  local arch; arch=$(gguf_arch "$1")
-  [ -z "$arch" ] || [ "$arch" = qwen4exp ] && return 0
-  echo "halogen: $(basename "$1") is a GGUF of architecture '$arch'; this image reads GGUF files of Qwen3.8-Flash-Next (qwen4exp) only, so it is refused." >&2
-  echo "  Qwen4-35B-A3B and Qwen3.8-27B are served only from their own .hgn checkpoints (docs/gguf.md)." >&2
+  local arch key got want
+  arch=$(gguf_header gguf-arch "$1")
+  if [ -n "$arch" ] && [ "$arch" != qwen4exp ]; then
+    echo "halogen: $(basename "$1") is a GGUF of architecture '$arch'; this image reads GGUF files of Qwen3.8-Flash-Next (qwen4exp) only, so it is refused." >&2
+    echo "  Qwen4-35B-A3B and Qwen3.8-27B are served only from their own .hgn checkpoints (docs/gguf.md)." >&2
+    exit 1
+  fi
+
+  read -r key got want <<<"$(gguf_header gguf-geom "$1")"
+  [ -n "$want" ] || return 0
+  echo "halogen: $(basename "$1") is a GGUF with $key = $got, expected $want; this image reads GGUF files of Qwen3.8-Flash-Next only, so it is refused." >&2
+  echo "  Qwen4-35B-A3B is served from its own .hgn checkpoint (docs/gguf.md; for a fine-tune, \`halogen quant\` makes one from BF16 safetensors)." >&2
   exit 1
 }
 
@@ -935,6 +947,8 @@ q4_prefill_defaults() {
          HALOGEN_LAST_LAYER_PRUNE="${HALOGEN_LAST_LAYER_PRUNE:-2}" HALOGEN_MATMUL_NEAR="${HALOGEN_MATMUL_NEAR:-1}" \
          HALOGEN_THIN_MIXED_PAD="${HALOGEN_THIN_MIXED_PAD:-128}" HALOGEN_THIN_GATED_PAD="${HALOGEN_THIN_GATED_PAD:-128}" \
          HALOGEN_HT_DOUT_Q8="${HALOGEN_HT_DOUT_Q8:-1}" HALOGEN_HC_NO_HN="${HALOGEN_HC_NO_HN:-1}"
+
+  [ "${HALOGEN_PREFILL_KEEP_TRUNK:-}" = 1 ] || export HALOGEN_HT_TRUNK_GEMM="${HALOGEN_HT_TRUNK_GEMM:-640}"
   return 0
 }
 conc_mode_defaults() {
@@ -1796,6 +1810,7 @@ FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_FORK_AUTO_END_ONLY HALOGEN_FORK_AUTO_KEEPS
 
 FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_AGENT_GUARD"
 FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_MODEL_NAME_CHECK"
+FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_REPLY_IDS"
 FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_CORS_ALLOW_ORIGINS HALOGEN_CORS_ALLOW_HEADERS"
 
 FE_ONLY_FLAGS="$FE_ONLY_FLAGS HALOGEN_NGRAM_PREWARM"

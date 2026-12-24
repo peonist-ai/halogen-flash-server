@@ -1,7 +1,11 @@
 {
-  "version": "0.24.1",
+  "version": "0.24.2",
   "release_date": "2026-12-23",
   "patch_notes": [
+    {
+      "version": "0.24.2",
+      "text": "Loom programs: the server's request defaults now apply, adding an image to a chat no longer makes the whole chat be read again, and tool calls can be required. Qwen4-35B-A3B answers short prompts sooner."
+    },
     {
       "version": "0.24.1",
       "text": "Loom programs: packages that failed to start with a slot count set now start, and a likely cause of engine exits under load is fixed. Every other model is unchanged."

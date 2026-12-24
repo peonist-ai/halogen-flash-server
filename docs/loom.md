@@ -25,7 +25,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.24.1
+  ghcr.io/peonist-ai/halogen-flash-server:0.24.2
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -48,6 +48,12 @@ longer than a halogen checkpoint's: 5 to 10 seconds for the packages above, abou
 through the package's own chat path (the package renders the prompt, thinks and calls tools). `token` keeps halogen's
 own template and tokenizer. Unset means `native` for a package that carries its own chat description, or whose
 tokenizer has no chat template, and `token` otherwise. The startup log says which was picked and why.
+The request defaults (`HALOGEN_REASONING_EFFORT`, `HALOGEN_ENABLE_THINKING`, `HALOGEN_TEMPERATURE`, `HALOGEN_TOP_P`,
+`HALOGEN_TOP_K`, `HALOGEN_MIN_P`, the penalties and `HALOGEN_MAX_TOKENS_DEFAULT`) fill in what a request leaves out, in
+`native` mode too. One the package cannot take, such as a reasoning level it does not have, is left out, and the startup
+log names it. `/health` lists the ones in use under `server_defaults`. A thinking budget
+(`HALOGEN_MAX_THINKING_TOKENS`) applies where the package takes one (see below).
+
 `native` needs at least two slots: with `HALOGEN_KV_SLOTS=1`, or a preset with one row, every chat request is refused with a
 400.
 
@@ -58,12 +64,17 @@ tokenizer has no chat template, and `token` otherwise. The startup log says whic
 - Reasoning and the program's own effort levels. `/v1/models` lists them with the package's limits.
 - Tool calling in the package's own call format. Strict tools (the call held to the tool's schema) work on every
   package with tool calls except the pythonic format, which is refused by name.
-- `response_format` with a JSON schema, on packages that can take a sampler overlay (most generated ones).
+- A required or named tool call (`tool_choice`), on packages that can take a sampler overlay and use a call format we know;
+  the others are refused by name. One tool call at a time (`parallel_tool_calls: false`) works on every package with tool calls.
+- `response_format` with a JSON schema, on packages that can take a sampler overlay (most generated ones). With `tools` in the
+  same request, the reply is a tool call or the JSON, on most call formats.
+- A thinking budget (`max_thinking_tokens`), on packages that can take the overlay and end their reasoning with one token.
 - `presence_penalty`, `frequency_penalty`, `logit_bias`, `min_p` and JSON schema output through halogen's sampler overlay,
   which the engine builds at load for every generated package whose sampler matches (on by default; a request with
   none of these controls gets the package's own reply; `HALOGEN_LOOM_SAMPLER=0` serves the package as shipped and refuses
   them by name). All eight generated packages above take it.
-- Images, as base64 data URLs, on programs with a vision component.
+- Images, as base64 data URLs, on programs with a vision component. Adding an image to a conversation keeps the cached part
+  before it.
 - Requests that arrive together and share the start of their prompt read the shared part once. Agents that share
   instructions or tools keep reusing them, also when the cache is full.
 - `/v1/messages/count_tokens`, `/metrics` and `/slots`. A long prompt's stream opens before the first token, with keepalive
@@ -78,10 +89,10 @@ picks up where it was after a restart instead of being read again. It is off by 
 (default 64; the oldest saves go first). Saves are large, about 170 KB a token on Qwen3 4B, and restoring one briefly
 holds up other requests.
 
-Conversations with images are kept in memory only. A prompt must be longer than the preset's `prefill_capacity` to be
-saved, in memory or on disk. Each image version, package and preset keeps its own folder, so an update starts empty and
-leaves the old folder behind. `HALOGEN_CACHE_PRUNE_OLD=1` removes old ones at startup. Use it only if no other server
-shares the folder. `/cache` and `/metrics` report what the folder holds and how often it was used.
+A request with an image is not served from the folder, only from memory. A prompt must be longer than the preset's
+`prefill_capacity` to be saved, in memory or on disk. Each image version, package and preset keeps its own folder, so an
+update starts empty and leaves the old folder behind. `HALOGEN_CACHE_PRUNE_OLD=1` removes old ones at startup. Use it only
+if no other server shares the folder. `/cache` and `/metrics` report what the folder holds and how often it was used.
 
 ## What is refused, by name
 
@@ -90,7 +101,8 @@ A field the package would drop silently is refused with a 400 that names the fie
 - `tools` on a package whose chat format has no tool calls (Gemma 3, HyperCLOVA X, Qwen2.5-VL). Loom's own server
   drops the tools and answers in text, which can invent a result, so we refuse. `tool_choice: "none"` with
   `tools` serves a plain reply.
-- A reasoning effort level the package does not have.
+- A reasoning effort that is not a known level, or `none` on a package that always thinks. A known level the package lacks is
+  served at its nearest one.
 - `developer` messages on packages whose chat format does not take them.
 - Penalties and `logit_bias` on a package that cannot take the sampler overlay, and `min_p` on one that neither takes the
   overlay nor declares `min_p` itself.
@@ -100,6 +112,8 @@ A field the package would drop silently is refused with a 400 that names the fie
 
 ## Known limits
 
+- More image requests at once than the server has slots can freeze a Loom program; the container then stops after about three
+  minutes. Until this is fixed, keep the number of simultaneous image requests at or under the slot count.
 - A Loom program is as exact and as fast as its author made it. Replies are not guaranteed identical when a request
   runs beside others, which is also true of Loom's own server.
 - Drafting, scheduling, the prefix cache and the context length are the package's. The halogen draft heads, the
