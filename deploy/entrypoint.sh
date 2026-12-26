@@ -1113,6 +1113,29 @@ delta_setup() {
 }
 
 loom_package() { [ -d "${HALOGEN_CHECKPOINT:-}" ] && [ -f "$HALOGEN_CHECKPOINT/model.json" ]; }
+loom_package_service_kind() {
+  loom_package || return 1
+  "${_hg_python:-python3}" -I -c '
+import json, os, sys
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+svcs = doc.get("services") or {}
+presets = doc.get("presets") or {}
+preset = (sys.argv[2] or "").strip()
+svc_name = None
+if preset and isinstance(presets.get(preset), dict):
+    svc_name = presets[preset].get("service")
+elif isinstance(presets.get("default"), dict):
+    svc_name = presets["default"].get("service")
+if svc_name and isinstance(svcs.get(svc_name), dict) and svcs[svc_name].get("kind"):
+    print(str(svcs[svc_name]["kind"]).strip().lower())
+    raise SystemExit(0)
+kinds = {str(v.get("kind")).strip().lower() for v in svcs.values() if isinstance(v, dict) and v.get("kind")}
+if len(kinds) == 1:
+    print(next(iter(kinds)))
+elif "text" in kinds:
+    print("text")
+' "$HALOGEN_CHECKPOINT/model.json" "${HALOGEN_LOOM_PRESET:-}" 2>/dev/null || true
+}
 engine_bin() {
   if loom_package; then echo "${_hg_flash_serve:-/usr/local/bin/flash_serve-loom}"; else echo "${_hg_flash_serve:-$ENGINE_BIN}"; fi
 }
@@ -1503,6 +1526,16 @@ check_sidecar() {
 
 need_tokenizer() {
 
+  if [ ! -f "$HALOGEN_TOKENIZER/tokenizer.json" ] && loom_package; then
+    local _lkind
+    _lkind=$(loom_package_service_kind)
+    case "$_lkind" in
+      image|recognition|speech|mesh)
+        HALOGEN_TOKENIZER="$HALOGEN_CHECKPOINT"
+        echo "halogen: Loom $_lkind package handles its own tokenization ($HALOGEN_TOKENIZER)"
+        return 0 ;;
+    esac
+  fi
   if [ ! -f "$HALOGEN_TOKENIZER/tokenizer.json" ] && [ "$HALOGEN_TOKENIZER" = /tokenizer ] && loom_package &&
      [ -f "$HALOGEN_CHECKPOINT/tokenizer.json" ]; then
     HALOGEN_TOKENIZER="$HALOGEN_CHECKPOINT"

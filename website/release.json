@@ -1,7 +1,11 @@
 {
-  "version": "0.24.2",
-  "release_date": "2026-12-23",
+  "version": "0.25.0",
+  "release_date": "2026-12-26",
   "patch_notes": [
+    {
+      "version": "0.25.0",
+      "text": "Loom programs that make music, sound effects, speech, images and 3D models, or transcribe speech, now open, and simultaneous image requests no longer freeze one. The image is smaller. Halogen's own models are unchanged."
+    },
     {
       "version": "0.24.2",
       "text": "Loom programs: the server's request defaults now apply, adding an image to a chat no longer makes the whole chat be read again, and tool calls can be required. Qwen4-35B-A3B answers short prompts sooner."

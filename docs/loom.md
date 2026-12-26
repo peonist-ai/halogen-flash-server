@@ -1,14 +1,16 @@
 # Loom programs
 
 
-halogen-flash-server can serve a compiled Loom text program. The server's own front end (the API, streaming, tool
-calling, reasoning controls, structured output, images) sits in front of Loom's runtime, which runs the program on the
-GPU. The program brings its own weights, context length, drafting and prefix cache.
+halogen-flash-server can serve a compiled Loom program: a text model, or since 0.25.0 one that makes audio, transcribes
+speech, makes images, or makes 3D models. The server's own front end (the API, streaming, tool calling, reasoning controls,
+structured output, images) sits in front of Loom's runtime, which runs the program on the GPU. The program brings its own
+weights, context length, drafting and prefix cache. Programs are made and published by their own authors; none is in the image.
 
 ## What runs
 
-Any Loom text package built for the Loom version in the image (0.3.0, package ABI 1 or 2). Speech, image generation and
-embedding packages are not served.
+Any Loom text, speech, recognition, image or mesh package built for the Loom version in the image (0.3.0; text packages with
+package ABI 1 or 2). Embedding packages are not served. One package runs at a time, and it answers its own kind's routes only
+(see [Audio, image and 3D packages](#audio-image-and-3d-packages)).
 
 We checked these packages against Loom's own server: Qwen 2.5 1.5B, Qwen3 4B, Gemma 3 1B, Gemma 4 E4B, gpt-oss 20B, LFM3
 1.7B, HyperCLOVA X SEED 1.5B, Llama 3.2 3B, and a Qwen4-35B-A3B package with drafting. Each gave the same replies,
@@ -25,7 +27,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.24.2
+  ghcr.io/peonist-ai/halogen-flash-server:0.25.0
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -94,6 +96,45 @@ A request with an image is not served from the folder, only from memory. A promp
 update starts empty and leaves the old folder behind. `HALOGEN_CACHE_PRUNE_OLD=1` removes old ones at startup. Use it only
 if no other server shares the folder. `/cache` and `/metrics` report what the folder holds and how often it was used.
 
+## Audio, image and 3D packages
+
+Start one the same way: mount its folder and name it in `HALOGEN_CHECKPOINT`. The start script reads the kind from
+`model.json`. The text routes answer 400 and name the right route. `/v1/models` and `/health` say what is loaded.
+
+| Package kind | Route | Reply |
+|---|---|---|
+| `speech` (voices, music, sound effects) | `POST /v1/audio/speech` | WAV, or PCM |
+| `recognition` | `POST /v1/audio/transcriptions` | text, JSON, SRT or VTT |
+| `image` | `POST /v1/images/generations`, `POST /v1/images/edits` | PNG as base64 |
+| `mesh` | `POST /v1/3d/generations` | a `.glb` file |
+
+**Speech.** `input` is required; `voice`, `instructions`, `seed` (0 to 2^64 - 1; drawn when absent) and `speed` (0.25 to 4) are
+optional, and it is up to the package which of them it uses. Any other field is passed to the package, so a music program can take
+`lyrics` and a sound effect program its length in `seconds`; the package's page lists them. The reply is 16-bit audio at the package's
+own rate and channels. `response_format` is `wav` (the default) or `pcm`; `"stream": true` with `pcm` sends the audio as it is
+made. MP3 and the other compressed formats are refused. Closing the connection stops the render.
+
+```
+curl http://127.0.0.1:8731/v1/audio/speech -H 'Content-Type: application/json' \
+  -d '{"input": "heavy rain on a tin roof", "seconds": 5}' -o rain.wav
+```
+
+A package that takes voice recordings lists `voice_upload: true` in `/v1/models`. `POST /v1/audio/voices` (a form with `id` and
+`file`, up to 64 MiB) registers one, `voice` then names it, and `POST /v1/audio/voices/remove` with `{"id": ...}` drops it.
+
+**Recognition.** A form upload with `file` (up to 64 MiB), and optionally `language`, `prompt`, `temperature`, `response_format`
+(`json`, `text`, `verbose_json`, `srt`, `vtt`) and `stream`.
+
+**Images.** `prompt`, and optionally the size, `steps` (at most 256) and `seed`. Edits need a package that takes pictures.
+
+**3D.** `image` (a PNG, as a form upload or base64), and optionally `resolution`, `steps`, `seed`, `target_faces` and `texture_size`. `"raw": true`
+returns the dense mesh, which can be several hundred MB: start the container with `--shm-size=4g` for it.
+
+Images and 3D models are made one at a time; further requests wait. A render that never ends is seen: past
+`HALOGEN_IMAGE_RENDER_LIMIT_S` (600 seconds) or `HALOGEN_MESH_RENDER_LIMIT_S` (3600), plus 10 seconds for each step the request
+asked for, `/health` reports the engine as unresponsive and the container stops. Raise the limit for very long renders; 0 turns
+it off.
+
 ## What is refused, by name
 
 A field the package would drop silently is refused with a 400 that names the field. Examples.
@@ -112,8 +153,6 @@ A field the package would drop silently is refused with a 400 that names the fie
 
 ## Known limits
 
-- More image requests at once than the server has slots can freeze a Loom program; the container then stops after about three
-  minutes. Until this is fixed, keep the number of simultaneous image requests at or under the slot count.
 - A Loom program is as exact and as fast as its author made it. Replies are not guaranteed identical when a request
   runs beside others, which is also true of Loom's own server.
 - Drafting, scheduling, the prefix cache and the context length are the package's. The halogen draft heads, the

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0
+
+Loom programs: four new kinds of package now open, each with its own route. Music, sound effects and voices (`/v1/audio/speech`), speech recognition (`/v1/audio/transcriptions`), image generation and editing (`/v1/images/generations`, `/v1/images/edits`), and 3D models from a picture (`/v1/3d/generations`). The packages are separate downloads; see [Loom programs](docs/loom.md).
+
+More image requests at once than the server has slots no longer freeze a Loom program.
+
+Every model: a prompt over the context is now refused with the same words on every route, so clients that shorten the conversation and retry recognize it (#344, reported by @peterurbanec).
+
+The image is much smaller, but this one update downloads it whole. Speed and replies of halogen's own models are unchanged.
+
 ## 0.24.2
 
 Loom programs: the server's request defaults, such as `HALOGEN_REASONING_EFFORT` and `HALOGEN_TEMPERATURE`, now apply (#342), and adding an image to a chat no longer makes the whole chat be read again (#343). Packages can now take a required or named tool call, one tool call at a time, a thinking budget, and a JSON schema together with tools. A reasoning level the package lacks is served at its nearest one. JSON schemas, `logit_bias` and penalties work on more packages, including ones that check their own drafts; if such a package misbehaves after the update, `HALOGEN_LOOM_SAMPLER=0` serves it as shipped.
