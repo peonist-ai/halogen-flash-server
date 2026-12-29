@@ -27,7 +27,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.26.0
+  ghcr.io/peonist-ai/halogen-flash-server:0.27.0
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -83,6 +83,30 @@ log names it. `/health` lists the ones in use under `server_defaults`. A thinkin
   comments, and a client that disconnects stops the work.
 - Keeping a reply and continuing from it with `X-Halogen-Keep` and `X-Halogen-From`. A history that was edited is served
   as a plain request.
+
+## LoRA adapters
+
+Since 0.27.0 a text program can serve LoRA adapters beside its own model. Ask for one with `<model>:<adapter>` as the model name.
+`/v1/models` lists them, and a name that is not there is a 404. Each adapter, and the model without one, keeps its own prefix
+cache. Requests for different adapters can run at the same time.
+
+There are two ways to add them:
+
+- Put ordinary PEFT LoRA folders (`adapter_config.json` and `adapter_model.safetensors`) at `adapters/<name>/` beside `model.json`.
+  Nothing is converted or merged. This works on generated packages with halogen's sampler overlay on (the default).
+- A package can carry its own, named in `model.json` under its chat service as `x-adapters`. The package's program applies them.
+
+Folders we checked: Qwen3 4B, Gemma 4 E4B, Qwen2.5 1.5B, Llama 3.2 3B and HyperCLOVA X SEED 1.5B. Gemma 3 1B, gpt-oss 20B and LFM3
+1.7B do not take them yet.
+
+- Up to 8 adapters, each of rank up to 128, on the language model's attention and MLP layers.
+- DoRA, `modules_to_save`, trained biases, and rank or alpha patterns are not supported.
+- A name uses letters, digits, `.`, `_` and `-`, up to 64 characters.
+- A folder that cannot be used is skipped; the startup log and `/health` say why, and the model is still served.
+- Folders are read at start: restart the server after adding one.
+
+On Qwen3 4B, a request that uses an adapter decodes about 8% slower and reads its prompt 8 to 10% slower. With adapters loaded, requests that
+use none are within 2% of their usual speed.
 
 ## Keeping the cache across restarts
 
@@ -175,8 +199,8 @@ A field the package would drop silently is refused with a 400 that names the fie
 - The prefix cache lives in memory unless `HALOGEN_CACHE_DIR` is set (see above).
 - `/health` on a Loom program: `kv_cache` reads `loom`, `kv_pool_positions` is the program's own pool, and `version.match` is
   false (the engine is Loom's runtime, versioned on its own).
-- halogen's toolkit (`halogen verify`, `quant`, `profile`, the HGN formats) and its LoRA adapters do not apply to a Loom
-  program.
+- halogen's toolkit (`halogen verify`, `quant`, `profile`, the HGN formats) does not apply to a Loom program. Its LoRA adapters
+  work differently from those of halogen's own models: see [LoRA adapters](#lora-adapters).
 - When a client drops in the middle of a reply, the reply is stopped, not paused for the client's retry
   (`HALOGEN_RETRY_GRACE_S` has no effect on a Loom program). Keeping a finished reply with `X-Halogen-Keep` is separate and
   works.

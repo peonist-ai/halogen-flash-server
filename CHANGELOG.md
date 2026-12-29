@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0
+
+Loom programs: LoRA adapters (#345, requested by @OffsiteGuru). Put ordinary PEFT LoRA folders under `adapters/` in a supported text package, or use a package that carries its own, and pick one per request with `<model>:<adapter>` as the model name. Requests for different adapters can run at the same time, and each adapter keeps its own prefix cache. On Qwen3 4B, a request that uses an adapter runs about 8 to 10% slower; requests without one keep their speed to within 2%. See [LoRA adapters](docs/loom.md#lora-adapters) for the packages that work and the limits.
+
+Requests with a small `max_tokens` (under 2,048) on a Loom program now keep more room for reasoning, so short tool-calling requests call their tool more often.
+
+Speed and replies of halogen's own models are unchanged.
+
 ## 0.26.0
 
 Loom programs: a 3D model can now be made from several pictures of the same object, with packages that support it (see [Loom programs](docs/loom.md#audio-image-and-3d-packages)). A reply with a small `max_tokens` now keeps room for its answer instead of spending everything on reasoning, as on halogen's own models (#349, reported by @OffsiteGuru).

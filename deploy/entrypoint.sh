@@ -1005,7 +1005,7 @@ adapters_setup() {
   [ -d "$dir" ] || return 0
   is_gguf 2>/dev/null && return 0
   case "${HALOGEN_IMAGE_GEOM:-flash_next}" in flash_next|qwen4a3)
-    echo "halogen: adapters are served on Qwen3.8-27B only; $dir is not read on this model" >&2
+    echo "halogen: adapters are served on Qwen3.8-27B and on Loom packages; $dir is not read on this model" >&2
     return 0 ;;
   esac
   local bad=""
@@ -1162,6 +1162,8 @@ engine_argv() {
                   "--sampler=${HALOGEN_LOOM_SAMPLER:-1}")
 
     [ "${HALOGEN_LOOM_LOGPROBS:-0}" = 1 ] && ENGINE_ARGV+=("--logprobs=1")
+
+    [ -d "$HALOGEN_CHECKPOINT/adapters" ] && ENGINE_ARGV+=("--adapters=$HALOGEN_CHECKPOINT/adapters")
     ENGINE_ARGV+=("--host=$1" "--port=$ENG_PORT")
   else
     ENGINE_ARGV=(--ck "$HALOGEN_CHECKPOINT" --port "$ENG_PORT" --bind "$1"

@@ -88,7 +88,8 @@ mechanism off); `/health` reports it as `thinking_answer_room`. Since 0.26.0 thi
 applies to [Loom programs](loom.md) whose reasoning the server can close.
 
 With the default room, a request with `max_tokens` of 1024 or less does almost no
-thinking. Set a smaller room if you want more of it on such requests.
+thinking. Set a smaller room if you want more of it on such requests. On a Loom program
+the default room is at most half of `max_tokens` (since 0.27.0), so such a request still thinks.
 
 ## When the server closes the block, it says so
 

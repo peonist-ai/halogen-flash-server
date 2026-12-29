@@ -1,7 +1,11 @@
 {
-  "version": "0.26.0",
-  "release_date": "2026-12-28",
+  "version": "0.27.0",
+  "release_date": "2026-12-29",
   "patch_notes": [
+    {
+      "version": "0.27.0",
+      "text": "LoRA adapters on Loom programs: put ordinary LoRA folders in a supported package and pick one per request. Short Loom replies keep more room for reasoning. Halogen's own models are unchanged."
+    },
     {
       "version": "0.26.0",
       "text": "Loom programs can make a 3D model from several pictures and keep room for the answer in short replies. A change aimed at engine exits on Linux 7.3.9 and later, and the server reconnects to its engine by itself. Halogen's own models are unchanged."
