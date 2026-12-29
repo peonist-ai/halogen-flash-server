@@ -27,7 +27,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.25.0
+  ghcr.io/peonist-ai/halogen-flash-server:0.26.0
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -129,6 +129,21 @@ A package that takes voice recordings lists `voice_upload: true` in `/v1/models`
 
 **3D.** `image` (a PNG, as a form upload or base64), and optionally `resolution`, `steps`, `seed`, `target_faces` and `texture_size`. `"raw": true`
 returns the dense mesh, which can be several hundred MB: start the container with `--shm-size=4g` for it.
+
+Since 0.26.0 a package that supports it takes 1 to 8 pictures of the same object: repeat `images` in the form, or send a list of
+base64 pictures. More than one picture needs to say where each was taken from, in one of two ways:
+
+- `camera_rig`: `orbit4`, `orbit6` or `orbit8`, for that many pictures taken at eye level, evenly spaced around the object, the front
+  first. For `orbit4` the order is front, right, back, left, where right is the side on the right in the front picture.
+- `cameras`: one entry a picture, each with a `transform_matrix` (4 x 4, camera to world, Z up) and its horizontal field of view in degrees, `fov_deg`.
+
+```
+curl http://127.0.0.1:8731/v1/3d/generations -F images=@front.png -F images=@right.png -F images=@back.png -F images=@left.png \
+  -F camera_rig=orbit4 -o object.glb
+```
+
+`fov_deg` on the request applies to every picture that has none of its own, and `mesh_scale` scales the object. The reply's
+`X-Loom-Mesh-Views` header says how many pictures were used. A package that takes one picture refuses more than one.
 
 Images and 3D models are made one at a time; further requests wait. A render that never ends is seen: past
 `HALOGEN_IMAGE_RENDER_LIMIT_S` (600 seconds) or `HALOGEN_MESH_RENDER_LIMIT_S` (3600), plus 10 seconds for each step the request

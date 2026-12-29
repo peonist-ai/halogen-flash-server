@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.26.0
+
+Loom programs: a 3D model can now be made from several pictures of the same object, with packages that support it (see [Loom programs](docs/loom.md#audio-image-and-3d-packages)). A reply with a small `max_tokens` now keeps room for its answer instead of spending everything on reasoning, as on halogen's own models (#349, reported by @OffsiteGuru).
+
+A change aimed at the engine exits under load with `gpu.event_wait` on Linux 7.3.9 and later (#337, traced by @leo-3889, with tests by @Siyarbekir47 and @OGAhole). We could not test it on one of those kernels, so please report on #337 whether it helps.
+
+Every model: if the server loses its connection to the engine while both are running, the next request reconnects. Before, later requests could wait without an answer while `/health` looked fine (#351, reported by @tkajdro).
+
+Speed and replies of halogen's own models are unchanged.
+
 ## 0.25.0
 
 Loom programs: four new kinds of package now open, each with its own route. Music, sound effects and voices (`/v1/audio/speech`), speech recognition (`/v1/audio/transcriptions`), image generation and editing (`/v1/images/generations`, `/v1/images/edits`), and 3D models from a picture (`/v1/3d/generations`). The packages are separate downloads; see [Loom programs](docs/loom.md).

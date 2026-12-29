@@ -1,7 +1,11 @@
 {
-  "version": "0.25.0",
-  "release_date": "2026-12-26",
+  "version": "0.26.0",
+  "release_date": "2026-12-28",
   "patch_notes": [
+    {
+      "version": "0.26.0",
+      "text": "Loom programs can make a 3D model from several pictures and keep room for the answer in short replies. A change aimed at engine exits on Linux 7.3.9 and later, and the server reconnects to its engine by itself. Halogen's own models are unchanged."
+    },
     {
       "version": "0.25.0",
       "text": "Loom programs that make music, sound effects, speech, images and 3D models, or transcribe speech, now open, and simultaneous image requests no longer freeze one. The image is smaller. Halogen's own models are unchanged."

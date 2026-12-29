@@ -84,7 +84,11 @@ summary capped at 13,000 tokens that the model thinks past is a compaction
 that fails, and the harness retries it.
 
 `HALOGEN_THINKING_ANSWER_ROOM` sets the room in tokens (`0` turns the
-mechanism off); `/health` reports it as `thinking_answer_room`.
+mechanism off); `/health` reports it as `thinking_answer_room`. Since 0.26.0 this also
+applies to [Loom programs](loom.md) whose reasoning the server can close.
+
+With the default room, a request with `max_tokens` of 1024 or less does almost no
+thinking. Set a smaller room if you want more of it on such requests.
 
 ## When the server closes the block, it says so
 
