@@ -1,7 +1,11 @@
 {
-  "version": "0.27.0",
-  "release_date": "2026-12-29",
+  "version": "0.27.1",
+  "release_date": "2026-12-30",
   "patch_notes": [
+    {
+      "version": "0.27.1",
+      "text": "Loom programs: the 3D route works beside NPU models, and a broken tool call is an error instead of an answer. halogen quant can make the 5-bit Qwen4-35B-A3B format. Halogen's own models are unchanged."
+    },
     {
       "version": "0.27.0",
       "text": "LoRA adapters on Loom programs: put ordinary LoRA folders in a supported package and pick one per request. Short Loom replies keep more room for reasoning. Halogen's own models are unchanged."

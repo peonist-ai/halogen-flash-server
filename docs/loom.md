@@ -27,7 +27,7 @@ podman run --rm --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined -p 8731:8731 \
   -v /path/to/package:/models/package:ro \
   -e HALOGEN_CHECKPOINT=/models/package \
-  ghcr.io/peonist-ai/halogen-flash-server:0.27.0
+  ghcr.io/peonist-ai/halogen-flash-server:0.27.1
 ```
 
 The same flags as the Quickstart; the API is on port 8731. The folder can be mounted read-only. No tokenizer mount is
@@ -66,6 +66,8 @@ log names it. `/health` lists the ones in use under `server_defaults`. A thinkin
 - Reasoning and the program's own effort levels. `/v1/models` lists them with the package's limits.
 - Tool calling in the package's own call format. Strict tools (the call held to the tool's schema) work on every
   package with tool calls except the pythonic format, which is refused by name.
+- Since 0.27.1 a tool call the model wrote wrongly ends the request with an error that says to retry (502, or an error event
+  once a stream is open), instead of coming back as the answer.
 - A required or named tool call (`tool_choice`), on packages that can take a sampler overlay and use a call format we know;
   the others are refused by name. One tool call at a time (`parallel_tool_calls: false`) works on every package with tool calls.
 - `response_format` with a JSON schema, on packages that can take a sampler overlay (most generated ones). With `tools` in the
@@ -131,6 +133,9 @@ Start one the same way: mount its folder and name it in `HALOGEN_CHECKPOINT`. Th
 | `recognition` | `POST /v1/audio/transcriptions` | text, JSON, SRT or VTT |
 | `image` | `POST /v1/images/generations`, `POST /v1/images/edits` | PNG as base64 |
 | `mesh` | `POST /v1/3d/generations` | a `.glb` file |
+
+All of these work beside NPU models (3D since 0.27.1). An image or transcription request that names an NPU model goes to that
+model; one that names the package, or no model, goes to the package.
 
 **Speech.** `input` is required; `voice`, `instructions`, `seed` (0 to 2^64 - 1; drawn when absent) and `speed` (0.25 to 4) are
 optional, and it is up to the package which of them it uses. Any other field is passed to the package, so a music program can take

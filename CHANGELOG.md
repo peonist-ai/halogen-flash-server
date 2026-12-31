@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.1
+
+Loom programs beside NPU models: the 3D route now works with NPU models loaded (#352, reported by @Siyarbekir47). An image or transcription request beside an NPU model of the same kind goes to the model it names; one that names none goes to the Loom program.
+
+Loom programs: a tool call the model wrote wrongly now ends the request with an error that says to retry. Before, its raw text came back as the answer.
+
+`halogen quant --format ht5` makes the 5-bit format of Qwen4-35B-A3B from your own fine-tune. See [Quantize your own fine-tune](docs/quantize.md).
+
+Speed and replies of halogen's own models are unchanged.
+
 ## 0.27.0
 
 Loom programs: LoRA adapters (#345, requested by @OffsiteGuru). Put ordinary PEFT LoRA folders under `adapters/` in a supported text package, or use a package that carries its own, and pick one per request with `<model>:<adapter>` as the model name. Requests for different adapters can run at the same time, and each adapter keeps its own prefix cache. On Qwen3 4B, a request that uses an adapter runs about 8 to 10% slower; requests without one keep their speed to within 2%. See [LoRA adapters](docs/loom.md#lora-adapters) for the packages that work and the limits.

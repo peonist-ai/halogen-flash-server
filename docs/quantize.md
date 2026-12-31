@@ -14,7 +14,7 @@ step runs in that one container. Make an alias once (podman; on Docker, use `--g
 alias halogen='podman run --rm -it --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined --security-opt label=disable --ipc=host --ulimit memlock=-1:-1 \
   -v ~/halogen-models:/models -v ~/finetunes:/finetunes:ro \
-  ghcr.io/peonist-ai/halogen-flash-server:0.27.0 halogen'
+  ghcr.io/peonist-ai/halogen-flash-server:0.27.1 halogen'
 ```
 
 - Your models folder goes at `/models`. A relative path (`--text train.jsonl`, a file to check) is read from there.
@@ -25,7 +25,7 @@ If you would rather have `halogen` on your computer, copy it out of the image. I
 step itself (podman if installed, else docker), and paths are your own:
 
 ```bash
-podman run --rm ghcr.io/peonist-ai/halogen-flash-server:0.27.0 front-door > halogen && chmod +x halogen
+podman run --rm ghcr.io/peonist-ai/halogen-flash-server:0.27.1 front-door > halogen && chmod +x halogen
 ```
 
 ## What you need
@@ -63,6 +63,20 @@ What it writes:
 
 Calibrated on the same amount of text as the published Qwen4-35B-A3B file, the result matches the published file's
 quality on held-out text.
+
+## The 5-bit format
+
+Since 0.27.1, `--format ht5` makes a Qwen4-35B-A3B file in 5 bits, the format of
+[peonist-ai/halogen-qwen4-35b-a3b-ht5](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht5):
+
+```bash
+halogen quant /finetunes/my-finetune --text train.jsonl --format ht5
+```
+
+- It stays closer to your fine-tune than the 4-bit file, takes about 23 GB instead of 18, and about 3 hours to encode.
+- You still need the published 4-bit file in your models folder: the calibration runs on it, and one calibration serves both formats.
+- The published 5-bit file had a further training step that `halogen quant` does not do, so it is a little closer to its original
+  than a file you make.
 
 ## Serve it
 
